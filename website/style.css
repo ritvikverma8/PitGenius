@@ -235,3 +235,9 @@ td.c, th.c { text-align: center; }
   .nav a { padding: 6px 8px; }
   .hide-sm { display: none; }
 }
+
+/* next-race banner on the season page */
+.next-banner { display: flex; flex-direction: column; gap: 4px; margin-bottom: 18px; text-decoration: none; color: inherit;
+  border-left: 4px solid var(--accent); }
+.next-banner:hover { border-color: var(--accent); }
+.next-banner .nb-title { font-size: 1.25rem; font-weight: 700; }

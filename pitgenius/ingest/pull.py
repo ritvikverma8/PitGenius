@@ -416,7 +416,8 @@ def coverage(out):
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--years", type=int, nargs="+", default=[2024, 2025, 2026])
+    ap.add_argument("--years", type=int, nargs="+",
+                    default=list(range(2024, pd.Timestamp.now(tz="UTC").year + 1)))
     ap.add_argument("--out", default=str(DATA_RAW))
     ap.add_argument("--delay", type=float, default=2.1,
                     help="seconds to wait after every call (default 2.1: OpenF1 free tier allows 30 requests/minute)")

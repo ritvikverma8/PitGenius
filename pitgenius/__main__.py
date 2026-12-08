@@ -7,6 +7,7 @@
     python -m pitgenius retrain [--force]          backtest + quality gate + save models/<version> + metrics/history.jsonl
     python -m pitgenius pull-upcoming              after qualifying: next race weekend -> data/openf1/upcoming/
     python -m pitgenius predict <folder>           predict that race -> outputs/upcoming/
+    python -m pitgenius auto [--dry-run]           race-weekend automation: does whatever is due (run hourly)
 
 Options after `pull` or `clean` are passed straight to those steps (use `pull --help` to list them).
 """
@@ -49,6 +50,8 @@ def main(argv=None):
     pr.add_argument("--last-race", type=int, default=None,
                     help="use only races up to this race_order (to replay a past race as if upcoming)")
     pr.add_argument("--fresh", action="store_true", help="fit the models now instead of using the saved version")
+    au = sub.add_parser("auto", help="race-weekend automation (run hourly): after a race retrain, after qualifying predict")
+    au.add_argument("--dry-run", action="store_true", help="only print what is due")
     args = parser.parse_args(argv)
     if args.command == "store":
         from . import store
@@ -61,6 +64,9 @@ def main(argv=None):
         out = retrain(write=not args.no_write, last_race=args.last_race, force=args.force)
         if out["version"] is None:
             sys.exit(1)
+    elif args.command == "auto":
+        from .automation import auto
+        auto(dry_run=args.dry_run)
     elif args.command == "pull-upcoming":
         from .ingest import upcoming
         upcoming.pull(year=args.year, meeting_key=args.meeting)

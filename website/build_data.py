@@ -1,7 +1,8 @@
-"""Builds website/data/site_data.js from the notebook outputs.
+"""Builds website/data/site_data.js from the pitgenius outputs.
 
-Reads   outputs/predictions/*.json   (one file per test race, written by the notebook)
+Reads   outputs/predictions/*.json   (one file per test race, written by the backtest)
         outputs/results_summary.json (all results tables)
+        outputs/upcoming/*.json      (next-race prediction, shown if that race has not been run yet)
         data/clean/races.csv         (race dates and countries)
 Writes  website/data/site_data.js    (window.SITE_DATA = {...})
 
@@ -15,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PRED_DIR = ROOT / "outputs" / "predictions"
 SUMMARY = ROOT / "outputs" / "results_summary.json"
+UPCOMING_DIR = ROOT / "outputs" / "upcoming"
 RACES_CSV = ROOT / "data" / "clean" / "races.csv"
 OUT = Path(__file__).resolve().parent / "data" / "site_data.js"
 
@@ -99,11 +101,21 @@ def main():
         "range_coverage": summary["model0_range_coverage_80"],
     }
 
+    # next race: the newest upcoming prediction for a race not yet on disk
+    upcoming = None
+    last_done = max(race_info) if race_info else 0
+    for path in UPCOMING_DIR.glob("*.json") if UPCOMING_DIR.exists() else []:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        if doc["race"]["race_order"] > last_done and (upcoming is None or doc["race"]["race_order"] > upcoming["race_order"]):
+            upcoming = {"id": "next", **doc["race"], "strategy": doc["strategy"], "drivers": doc["drivers"],
+                        "made_at": path.stat().st_mtime}
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    payload = {"overall": overall, "races": races, "summary": summary}
+    payload = {"overall": overall, "races": races, "summary": summary, "upcoming": upcoming}
     OUT.write_text("window.SITE_DATA = " + json.dumps(payload, separators=(",", ":")) + ";\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}: {n} races; model MAE {overall['mae_model']:.3f} vs grid "
-          f"{overall['mae_grid']:.3f}; better than grid in {overall['races_better']} of {n} races")
+          f"{overall['mae_grid']:.3f}; better than grid in {overall['races_better']} of {n} races"
+          + (f"; next race: {upcoming['year']} {upcoming['circuit']}" if upcoming else ""))
 
 
 if __name__ == "__main__":

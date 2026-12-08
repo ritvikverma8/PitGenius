@@ -24,6 +24,7 @@ python -m pitgenius backtest    # walk-forward backtest of every model -> output
 python -m pitgenius retrain     # backtest + quality gate + save models/<version> + log metrics/history.jsonl
 python -m pitgenius pull-upcoming               # after qualifying: next race weekend -> data/openf1/upcoming/
 python -m pitgenius predict <folder>            # predict that race with the saved models -> outputs/upcoming/
+python -m pitgenius auto [--dry-run]            # race-weekend automation: does whatever is due (run hourly)
 python website/build_data.py    # outputs/ -> website/data/
 python -m unittest discover -s tests -t . -v    # regression tests (backtest reproduces the reference; next-race mode matches it)
 ```
@@ -35,9 +36,13 @@ python -m unittest discover -s tests -t . -v    # regression tests (backtest rep
 | `pitgenius/` | the package: `dataset.py` (loading, features), `models/` (one module per model), `simulator.py` (strategy + replay), `pipeline.py` (backtest), `retrain.py` / `registry.py` / `history.py` (versioned models, metric history, quality gate), `predict.py` (next race), `outputs.py` (JSON), `ingest/` (pull, clean), `store.py` (Parquet) |
 | `metrics/history.jsonl` | one line per `retrain`: headline metrics and the quality-gate result (in git) |
 | `models/` | saved model versions, `registry.json` lists them (not in git) |
+| `scripts/schedule_windows.ps1` | registers the hourly `auto` task in Windows Task Scheduler |
 | `tests/` | regression test and the reference outputs it compares against |
 | `website/` | static site reading the JSON outputs |
 | `coursework/` | the original coursework notebook material, report, figures and old scripts |
 | `data/`, `outputs/` | data and generated files (not in git) |
 
 After each race: `pull`, `clean`, `retrain`. After the next qualifying: `pull-upcoming`, `predict <folder>`.
+`python -m pitgenius auto` does both automatically when they are due (6 h after a race; 1 h after qualifying,
+and again within 3 h of the start for grid penalties) and rebuilds the website data. To run it every hour:
+`powershell -ExecutionPolicy Bypass -File scripts\schedule_windows.ps1` (`-Unregister` removes it). Log: `logs/auto.log`.

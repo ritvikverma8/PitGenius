@@ -25,3 +25,6 @@ JFLAP_*
 .DS_Store
 Thumbs.db
 .vscode/
+
+# automation run log
+logs/

@@ -128,6 +128,7 @@
         <p class="lead">After qualifying, PitGenius predicts where every driver will finish, how likely each one is to retire,
         and which pit strategy is fastest. Every prediction here was made using only races that came before it.</p>
       </div>
+      ${nextBanner()}
       <div class="kpis">
         <div class="card kpi"><span class="kpi-label">Finishing-position error</span>
           <span class="kpi-value">${fmt(o.mae_model)}<span class="unit">pos</span></span>
@@ -368,6 +369,78 @@
       </div></section>`;
   }
 
+  /* ---------- next race (prediction made before the race) ---------- */
+  function nextBanner() {
+    const u = DATA.upcoming;
+    if (!u) return "";
+    const top = [...u.drivers].sort((a, b) => a.pred_rank - b.pred_rank).slice(0, 3).map((d) => esc(d.driver)).join(", ");
+    return `<a class="card next-banner" href="#/next">
+      <span class="eyebrow">Next race · prediction</span>
+      <span class="nb-title">${esc(u.year)} ${esc(u.circuit)}</span>
+      <span class="muted">Predicted podium: <b>${top}</b> · strategy ${esc(u.strategy ? u.strategy.recommended : "–")} →</span></a>`;
+  }
+
+  function viewNext() {
+    const r = DATA.upcoming;
+    if (!r) {
+      app.innerHTML = `<div class="card"><h2>No upcoming prediction</h2><p class="muted" style="margin-top:8px">
+        Predictions appear here after qualifying (<code>python -m pitgenius auto</code>, or <code>pull-upcoming</code> then <code>predict</code>).
+        <a href="#/">Back to the season overview</a></p></div>`;
+      return;
+    }
+    const drivers = [...r.drivers].sort((a, b) => a.pred_rank - b.pred_rank);
+    const risk = [...r.drivers].filter((d) => d.p_dnf !== null).sort((a, b) => b.p_dnf - a.p_dnf)[0];
+    const expDnf = r.drivers.reduce((a, d) => a + (d.p_dnf || 0), 0);
+    const a = r.assumptions || {};
+    const made = new Date(r.made_at * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    app.innerHTML = `
+      <div class="race-nav"><a class="btn" href="#/">← Season</a></div>
+      <div class="page-head">
+        <span class="eyebrow">Next race · predicted after qualifying</span>
+        <h1>${esc(r.year)} ${esc(r.circuit)}</h1>
+        <p class="muted">${esc(r.race_laps)} laps · prediction made ${esc(made)} · models ${esc(r.model_version || "–")}</p>
+      </div>
+      <div class="kpis">
+        <div class="card kpi"><span class="kpi-label">Predicted winner</span>
+          <span class="kpi-value">${esc(drivers[0].driver)}</span>
+          <span class="kpi-sub">from grid P${drivers[0].grid} · range P${drivers[0].range[0]}–P${drivers[0].range[1]}</span></div>
+        <div class="card kpi"><span class="kpi-label">Predicted podium</span>
+          <span class="kpi-value" style="font-size:1.4rem">${drivers.slice(0, 3).map((d) => esc(d.driver)).join(" · ")}</span>
+          <span class="kpi-sub">order by predicted finishing position</span></div>
+        <div class="card kpi"><span class="kpi-label">Expected retirements</span>
+          <span class="kpi-value">${fmt(expDnf, 1)}</span>
+          <span class="kpi-sub">highest risk: ${risk ? `${esc(risk.driver)} (${pct(risk.p_dnf)})` : "–"}</span></div>
+        <div class="card kpi"><span class="kpi-label">Recommended strategy</span>
+          <span class="kpi-value">${esc(r.strategy ? r.strategy.recommended : "–")}</span>
+          <span class="kpi-sub">${r.strategy ? `pit window laps ${r.strategy.pit_window[0]}–${r.strategy.pit_window[1]}` : ""}</span></div>
+      </div>
+      <p class="note" style="margin-top:14px">Before the race some inputs are estimates: lap count = ${esc(a.race_laps_source || "last race at the circuit")},
+        track temperature ${esc(fmt(a.track_temp_c, 1))} °C (${esc(a.track_temp_source || "estimate")}), and a dry race is assumed.</p>
+      ${strategyCard(r)}
+      <section class="section card">
+        <div class="section-head"><h2>Driver predictions</h2></div>
+        <div class="legend" style="margin-bottom:8px">
+          <span><i class="swatch band" style="background:var(--accent-soft)"></i>80% range</span>
+          <span><i class="swatch dot" style="background:var(--accent)"></i>Prediction</span></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th class="c">Pred.</th><th>Driver</th><th class="hide-sm">Team</th><th class="c">Grid</th>
+            <th>Position 1 → ${r.drivers.length}</th><th class="r">P(DNF)</th></tr></thead>
+          <tbody id="driver-rows"></tbody></table></div>
+      </section>`;
+    if (r.strategy) document.getElementById("lap-strip").appendChild(lapStrip(r.strategy));
+    const tbody = document.getElementById("driver-rows");
+    drivers.forEach((d) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td class="c"><span class="pos-badge">${d.pred_rank}</span></td>
+        <td class="drv">${esc(d.driver)}</td><td class="team hide-sm">${esc(d.team)}</td>
+        <td class="c num">${d.grid}</td><td class="range-cell"></td>
+        <td class="r"><span class="dnf-bar"><span class="track"><span class="fill" style="width:${Math.min(100, (d.p_dnf || 0) * 250)}%"></span></span>
+          <span class="num small">${d.p_dnf === null ? "–" : pct(d.p_dnf)}</span></span></td>`;
+      tr.querySelector(".range-cell").appendChild(rangeChart(d, r.drivers.length));
+      tbody.appendChild(tr);
+    });
+  }
+
   function viewNotFound() {
     app.innerHTML = `<div class="card"><h2>Page not found</h2><p class="muted" style="margin-top:8px"><a href="#/">Back to the season overview</a></p></div>`;
   }
@@ -377,15 +450,16 @@
     hideTip();
     const h = location.hash.replace(/^#\/?/, "");
     const [page, arg] = h.split("/");
-    const nav = page === "race" ? "races" : page || "season";
+    const nav = page === "race" ? "races" : page === "next" ? "season" : page || "season";
     document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === nav));
     if (!page) viewSeason();
     else if (page === "races") viewRaces();
     else if (page === "race" && arg) viewRace(decodeURIComponent(arg));
     else if (page === "method") viewMethod();
+    else if (page === "next") viewNext();
     else viewNotFound();
     const titles = { season: "Season", races: "Races", method: "Method" };
-    document.title = page === "race" && arg ? `${arg.replace(/_/g, " ").replace(/-/g, " ")} · PitGenius` : `${titles[nav] || "PitGenius"} · PitGenius`;
+    document.title = page === "next" ? "Next race · PitGenius" : page === "race" && arg ? `${arg.replace(/_/g, " ").replace(/-/g, " ")} · PitGenius` : `${titles[nav] || "PitGenius"} · PitGenius`;
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);

@@ -24,7 +24,7 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 5. Local storage (Parquet) with incremental, resumable pulls | done: Parquet store; puller resumable via manifest (pull not re-run since the move) |
 | 2 Project B for real races | 6. Next-race prediction mode (official grid, forecast weather, new-circuit fallbacks) | done: `pull-upcoming` + `predict`; replaying past races gives identical driver predictions (`tests/test_predict.py`); `pull-upcoming` cannot be tested live until the 2027 season |
 | | 7. Retrain + versioned models + metric history | done: `retrain` (backtest, quality gate, `models/<version>/`, `metrics/history.jsonl`); `predict` uses the saved version; first version `r071-20261208T065534` |
-| | 8. Scheduled automation on race weekends | not started |
+| | 8. Scheduled automation on race weekends | done: `auto` command + website "Next race" page; Task Scheduler script written, **not registered yet** (user to decide); first live run possible at the 2027 season opener |
 | 3 Website | 9. Dashboard pages | **basic local site done** (`website/`) |
 | | 10. Deploy | not decided (local only for now) |
 | 4 Fix weaknesses | 11. Start-tyre / compound-order term | not started |
@@ -107,14 +107,15 @@ Walk-forward, 44 test races (race_order >= 25, 2025 Melbourne onward), seed 42.
 | `pitgenius/retrain.py`, `registry.py`, `history.py` | retrain command; versioned model store; metric history and quality gate |
 | `metrics/history.jsonl` | metric history (in git) |
 | `models/` | saved model versions + `registry.json` (not in git) |
-| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py` + `reference/` (the notebook's outputs) |
+| `pitgenius/automation.py`, `scripts/schedule_windows.ps1` | race-weekend automation; hourly Task Scheduler registration |
+| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py`, `test_automation.py` + `reference/` (the notebook's outputs) |
 | `website/` | static site; reads `website/data/site_data.js` built from `outputs/` |
 | `coursework/` | notebook-era material: report PDF, guide, graphs, old scripts, legacy FastF1 data, stale outputs |
 | `PitGenius_Models_0_3.ipynb` | coursework notebook (still at the root; it has the algorithm comparisons; no longer needed for outputs) |
 | `data/`, `outputs/`, `f1_cache/` | not in git (`f1_cache/` is the obsolete FastF1 cache, 87 MB, safe to delete) |
 | `JFLAP_*` | unrelated to PitGenius; left in place and ignored by git |
 
-Commands (project folder): `python -m pitgenius pull | clean | store | backtest | retrain | pull-upcoming | predict`,
+Commands (project folder): `python -m pitgenius pull | clean | store | backtest | retrain | pull-upcoming | predict | auto`,
 `python website/build_data.py`, `python -m unittest discover -s tests -t . -v`.
 
 Notes for the next steps:
@@ -143,10 +144,28 @@ Notes for the next steps:
   equals the walk-forward fit for the next race, so saved and fresh predictions are identical
   (`tests/test_registry.py`). `predict` falls back to a fresh fit when the latest version is for a
   different race (e.g. replays) or `--fresh` is given; the output records `race.model_version`.
+- Step 8: `pitgenius/automation.py`. `plan()` (pure, unit-tested) reads the OpenF1 calendar, the races
+  in data/clean and `data/automation_state.json`: `after_race` when a race ended > 6 h ago and is not on
+  disk (pull with all seasons 2024..now, clean, Parquet, retrain, website data; stops if any pull call
+  failed; gives up on a race after 5 attempts); `predict` 1 h after qualifying and once more within 3 h
+  of the start (pull-upcoming, predict with the saved models, website data); otherwise idle (one API
+  call). Lock file `data/automation.lock` (stale after 2 h); log `logs/auto.log` (not in git). If the
+  retrain gate fails, predictions fall back to a fresh fit and the log says so.
+- Website: `build_data.py` adds `upcoming` (newest `outputs/upcoming/*.json` for a race not yet on disk);
+  season page shows a "Next race" banner, `#/next` shows the prediction (no result columns).
+- Puller default seasons are now 2024..current year (was fixed 2024-2026).
+- Checked end to end with a fake 2027 race (copy of Abu Dhabi with an unused session key): saved
+  models used, prediction written, website rebuilt; the fake files were deleted afterwards.
 - `.gitignore` had `models/`, which also matched `pitgenius/models/`: the model code was missing from
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-08**: Phase 2 step 8 done (race-weekend automation).
+  - Commit `8463e14` (step 7 + the model code missing from earlier commits).
+  - `auto` command, `tests/test_automation.py` (10 planner tests), website "Next race" page,
+    `scripts/schedule_windows.ps1` (not registered). Full suite 27 tests pass.
+  - Live dry run today: "no upcoming race in the calendar" (2026 season finished).
 
 - **2026-12-08**: Phase 2 step 7 done (retrain, versioned models, metric history).
   - Commit `26a096d` (step 6, local).
