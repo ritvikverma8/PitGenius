@@ -18,11 +18,11 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | Phase | Step | Status |
 |---|---|---|
 | 1 Foundation | 1. Check OpenF1 live-data access | done (see section 5) |
-| | 2. Repository setup (git, archive coursework) | done; git initialised, **no commit yet** (waiting for user) |
+| | 2. Repository setup (git, archive coursework) | done; first commit `f735340` (local only, no remote; coursework not versioned) |
 | | 3. Refactor notebook into `pitgenius/` package, reproduce the notebook's numbers | done: 44/44 prediction files byte-identical, 62 s vs 4-5 min |
 | | 4. Walk-forward backtest as an automatic test | done: `tests/test_backtest.py` (4 tests, about 1 min) |
 | | 5. Local storage (Parquet) with incremental, resumable pulls | done: Parquet store; puller resumable via manifest (pull not re-run since the move) |
-| 2 Project B for real races | 6. Next-race prediction mode (official grid, forecast weather, new-circuit fallbacks) | not started |
+| 2 Project B for real races | 6. Next-race prediction mode (official grid, forecast weather, new-circuit fallbacks) | done: `pull-upcoming` + `predict`; replaying past races gives identical driver predictions (`tests/test_predict.py`); `pull-upcoming` cannot be tested live until the 2027 season |
 | | 7. Retrain + versioned models + metric history | not started |
 | | 8. Scheduled automation on race weekends | not started |
 | 3 Website | 9. Dashboard pages | **basic local site done** (`website/`) |
@@ -77,8 +77,15 @@ Walk-forward, 44 test races (race_order >= 25, 2025 Melbourne onward), seed 42.
   - From 2026, pit `stop_duration` may be missing live (filled within hours).
   - Terms: intended for non-commercial use and fan engagement; paid tiers are labelled
     "Personal use"; credit appreciated, not required; contact OpenF1 for other use.
-- Data on disk: 68 races 2024-2026 up to the 2026 Brazilian GP (race_order 68). Later 2026
-  races not pulled yet.
+- Data on disk: 71 races 2024-2026, the full 2026 season to Abu Dhabi (race_order 71; Las Vegas 69,
+  Lusail 70, Abu Dhabi 71 pulled 2026-12-08). Re-cleaning left races 1-68 byte-identical.
+- Current full backtest (47 test races, race_order 25-71): Model 0a MAE 2.204 vs grid 2.891
+  (better in 40/47 races), coverage 0.845; pace 0.530%; DNF Brier skill +0.039; lap time 1.745 s;
+  lap shape 0.536 s; strategy stop count 0.611, first-stop error 8.08 laps; replay Spearman 0.556;
+  overtaking PR-AUC 0.523 / ROC AUC 0.902; HMM macro F1 0.815. The regression test stays pinned to
+  race 68 (section 3), so new races do not break it.
+- New race-control wording seen in the 2026 pull: "SAFETY CAR THROUGH THE PIT LANE" (2x); not a
+  deploy/end message, so the SC period rule is unaffected.
 - Environment: Python 3.14, pandas 2.3, numpy 2.4, scikit-learn 1.9, xgboost 3.4, pyarrow
   available; no pytest (tests use unittest); git 2.53.
 
@@ -113,10 +120,25 @@ Notes for the next steps:
   notebook's; the website only uses the production rows.
 - `pull.py` default delay raised from 0.6 s to 2.1 s per call (OpenF1 free tier: 30 requests/min).
 - Parquet returns None for missing text values where CSV gives NaN; `dataset._read` normalises this.
-- Next-race mode (step 6) will need: predictions for a race with no result, the official grid
-  (penalties), forecast temperatures, and `fit on all races` versions of each model.
+- Next-race mode (step 6): `pitgenius/ingest/upcoming.py` (pull + build rows with empty results) and
+  `pitgenius/predict.py` (appends the race, runs the same walk-forward functions for it, writes
+  `outputs/upcoming/<race>.json` with `status: upcoming`, `dnf: null`). Pre-race unknowns: lap count
+  = last race at the circuit (`--laps` for new circuits); track temperature = qualifying weather,
+  else circuit history; rain assumed dry. The starting grid is re-fetched on every `pull-upcoming`
+  because penalties can change it. Weekend workflow: after qualifying run `pull-upcoming`, then
+  `predict <folder>`; after the race run `pull`, `clean`, `backtest`.
+- `dataset.load(last_race=..., upcoming=...)`: run "as of" any race, or with an upcoming race added.
 
 ## 7. Change log
+
+- **2026-12-08**: Phase 2 step 6 done (next-race mode).
+  - First commit `f735340` (local; coursework/ and the notebook excluded from git at the user's request).
+  - Pulled the last three 2026 races (40 calls, 0 failed); re-cleaned (races 1-68 unchanged); 71 races.
+  - `last_race` option for load/backtest (`--last-race`); regression test pinned to race 68.
+  - `pull-upcoming` and `predict` commands; `tests/test_predict.py` (Austin 2026 replayed as if
+    upcoming = identical driver predictions to the backtest; pit window 20-34 vs 19-35 because
+    temperature is estimated). Abu Dhabi 2026 checked the same way, also identical.
+  - Outputs and website data regenerated for 47 test races.
 
 - **2026-12-06**: Phase 1 steps 2-5 done.
   - Archived coursework into `coursework/` (moved, nothing deleted); `git init` + `.gitignore`; no commit yet.

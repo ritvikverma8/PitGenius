@@ -53,13 +53,32 @@ def _read(path: Path, **kw):
     return pd.read_csv(path, **kw)
 
 
-def load(clean_dir: Path = DATA_CLEAN) -> Data:
-    """Load the cleaned tables and add the derived columns every model needs."""
+def load(clean_dir: Path = DATA_CLEAN, last_race: int | None = None, upcoming=None) -> Data:
+    """Load the cleaned tables and add the derived columns every model needs.
+
+    last_race: keep only races with race_order <= last_race (run everything "as of" that race).
+    upcoming:  (race_row, driver_rows) of a race not yet run (see ingest/upcoming.py); appended with
+               empty results so the walk-forward models can predict it.
+    """
     races = _read(clean_dir / "races.csv").sort_values("race_order").reset_index(drop=True)
     dr = _read(clean_dir / "driver_race.csv")
     laps = _read(clean_dir / "laps_clean.csv", low_memory=False, usecols=LAP_COLUMNS)
     pits = _read(clean_dir / "pit_stops.csv")
     events = _read(clean_dir / "events.csv")
+    if last_race is not None:
+        races = races[races.race_order <= last_race].reset_index(drop=True)
+        keep = set(races.race_session_key)
+        dr = dr[dr.race_session_key.isin(keep)].reset_index(drop=True)
+        laps = laps[laps.race_session_key.isin(keep)].reset_index(drop=True)
+        pits = pits[pits.race_session_key.isin(keep)].reset_index(drop=True)
+        events = events[events.race_session_key.isin(keep)].reset_index(drop=True)
+    if upcoming is not None:
+        race_row, rows = upcoming
+        races = pd.concat([races, pd.DataFrame([race_row])], ignore_index=True)
+        dr = pd.concat([dr, rows[[c for c in dr.columns if c in rows.columns]]], ignore_index=True)
+        for c in ("target_eligible", "dnf_eligible", "dnf", "dns", "dsq", "dnf_lap0", "red_flag_race"):
+            dr[c] = dr[c].astype(bool)
+        races["red_flag_race"] = races.red_flag_race.astype(bool)
 
     order_of = races.set_index("race_session_key").race_order
     pits["race_order"] = pits.race_session_key.map(order_of)

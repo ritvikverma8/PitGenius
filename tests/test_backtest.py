@@ -15,6 +15,7 @@ from pathlib import Path
 from pitgenius.pipeline import run_backtest
 
 REFERENCE = Path(__file__).resolve().parent / "reference"
+REFERENCE_LAST_RACE = 68     # the reference covers races up to the 2026 Brazilian GP (race_order 68)
 
 # Headline results checked against the reference (table, row, column). Values come from
 # tests/reference/results_summary.json, written by the coursework notebook.
@@ -49,7 +50,8 @@ class BacktestReproduces(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.out_dir = Path(tempfile.mkdtemp(prefix="pitgenius_test_"))
-        cls.result = run_backtest(write=True, out_dir=cls.out_dir, log=lambda msg: None)
+        cls.result = run_backtest(write=True, out_dir=cls.out_dir, log=lambda msg: None,
+                                  last_race=REFERENCE_LAST_RACE)
 
     def test_headline_numbers(self):
         reference = json.loads((REFERENCE / "results_summary.json").read_text())

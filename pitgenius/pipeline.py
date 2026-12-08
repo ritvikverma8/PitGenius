@@ -11,13 +11,14 @@ from .config import OUTPUTS
 from .models import degradation, dnf, finishing, laptime, overtaking, pace, pitloss, position, safety_car
 
 
-def run_backtest(write=True, out_dir=OUTPUTS, log=print):
+def run_backtest(write=True, out_dir=OUTPUTS, log=print, last_race=None):
+    """last_race: run as of that race_order (None = all races on disk)."""
     warnings.filterwarnings("ignore", category=RuntimeWarning)
     warnings.filterwarnings("ignore", category=FutureWarning)
     t0 = time.time()
     step = lambda msg: log(f"[{time.time() - t0:6.1f}s] {msg}")
 
-    d = dataset.load()
+    d = dataset.load(last_race=last_race)
     dataset.add_features(d)
     step(f"data: {len(d.races)} races, {len(d.dr)} driver-races, {len(d.laps):,} laps; {len(d.test_orders)} test races")
 

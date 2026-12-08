@@ -4,6 +4,8 @@
     python -m pitgenius clean [cleaner options]    data/openf1/ -> data/clean/ (CSV), then the Parquet store
     python -m pitgenius store                      rebuild the Parquet copies of data/clean/
     python -m pitgenius backtest [--no-write]      walk-forward backtest -> outputs/
+    python -m pitgenius pull-upcoming              after qualifying: next race weekend -> data/openf1/upcoming/
+    python -m pitgenius predict <folder>           predict that race -> outputs/upcoming/
 
 Options after `pull` or `clean` are passed straight to those steps (use `pull --help` to list them).
 """
@@ -32,13 +34,28 @@ def main(argv=None):
     sub.add_parser("store", help="rebuild the Parquet copies of data/clean/")
     bt = sub.add_parser("backtest", help="run the walk-forward backtest and write outputs/")
     bt.add_argument("--no-write", action="store_true", help="evaluate only, do not write outputs/")
+    bt.add_argument("--last-race", type=int, default=None, help="run as of this race_order (default: all races)")
+    pu = sub.add_parser("pull-upcoming", help="after qualifying: fetch the next race weekend's pre-race data")
+    pu.add_argument("--year", type=int, default=None)
+    pu.add_argument("--meeting", type=int, default=None, help="meeting_key (default: the next race weekend)")
+    pr = sub.add_parser("predict", help="predict a race that has not been run yet")
+    pr.add_argument("folder", help="race folder (from pull-upcoming, or a past race folder with --last-race)")
+    pr.add_argument("--laps", type=int, default=None, help="race lap count (default: last race at the circuit)")
+    pr.add_argument("--last-race", type=int, default=None,
+                    help="use only races up to this race_order (to replay a past race as if upcoming)")
     args = parser.parse_args(argv)
     if args.command == "store":
         from . import store
         store.build()
     elif args.command == "backtest":
         from .pipeline import run_backtest
-        run_backtest(write=not args.no_write)
+        run_backtest(write=not args.no_write, last_race=args.last_race)
+    elif args.command == "pull-upcoming":
+        from .ingest import upcoming
+        upcoming.pull(year=args.year, meeting_key=args.meeting)
+    elif args.command == "predict":
+        from .predict import predict
+        predict(args.folder, last_race=args.last_race, race_laps=args.laps)
 
 
 if __name__ == "__main__":

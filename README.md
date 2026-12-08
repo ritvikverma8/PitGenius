@@ -20,9 +20,11 @@ pip install -r requirements.txt
 python -m pitgenius pull        # raw OpenF1 data -> data/openf1/ (resumable; ~30 requests/minute)
 python -m pitgenius clean       # data/openf1/ -> data/clean/ (CSV) + Parquet copies
 python -m pitgenius store       # rebuild the Parquet copies only
-python -m pitgenius backtest    # walk-forward backtest of every model -> outputs/ (about 1 minute)
+python -m pitgenius backtest    # walk-forward backtest of every model -> outputs/ (1-2 minutes)
+python -m pitgenius pull-upcoming               # after qualifying: next race weekend -> data/openf1/upcoming/
+python -m pitgenius predict <folder>            # predict that race -> outputs/upcoming/ (a few seconds)
 python website/build_data.py    # outputs/ -> website/data/
-python -m unittest discover -s tests -t . -v    # regression test (must reproduce the reference results)
+python -m unittest discover -s tests -t . -v    # regression tests (backtest reproduces the reference; next-race mode matches it)
 ```
 
 ## Layout
