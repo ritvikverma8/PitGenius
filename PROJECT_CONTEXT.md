@@ -23,7 +23,7 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 4. Walk-forward backtest as an automatic test | done: `tests/test_backtest.py` (4 tests, about 1 min) |
 | | 5. Local storage (Parquet) with incremental, resumable pulls | done: Parquet store; puller resumable via manifest (pull not re-run since the move) |
 | 2 Project B for real races | 6. Next-race prediction mode (official grid, forecast weather, new-circuit fallbacks) | done: `pull-upcoming` + `predict`; replaying past races gives identical driver predictions (`tests/test_predict.py`); `pull-upcoming` cannot be tested live until the 2027 season |
-| | 7. Retrain + versioned models + metric history | not started |
+| | 7. Retrain + versioned models + metric history | done: `retrain` (backtest, quality gate, `models/<version>/`, `metrics/history.jsonl`); `predict` uses the saved version; first version `r071-20261208T065534` |
 | | 8. Scheduled automation on race weekends | not started |
 | 3 Website | 9. Dashboard pages | **basic local site done** (`website/`) |
 | | 10. Deploy | not decided (local only for now) |
@@ -104,14 +104,17 @@ Walk-forward, 44 test races (race_order >= 25, 2025 Melbourne onward), seed 42.
 | `pitgenius/outputs.py` | writes `outputs/predictions/*.json` and `outputs/results_summary.json` |
 | `pitgenius/ingest/` | `pull.py` (was `openF1_dataPull.py`), `clean.py` (was `openf1_cleaning.py`) |
 | `pitgenius/store.py` | Parquet copies of `data/clean/` (laps 28.4 MB CSV -> 3.5 MB) |
-| `tests/` | `test_backtest.py` + `reference/` (the notebook's outputs) |
+| `pitgenius/retrain.py`, `registry.py`, `history.py` | retrain command; versioned model store; metric history and quality gate |
+| `metrics/history.jsonl` | metric history (in git) |
+| `models/` | saved model versions + `registry.json` (not in git) |
+| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py` + `reference/` (the notebook's outputs) |
 | `website/` | static site; reads `website/data/site_data.js` built from `outputs/` |
 | `coursework/` | notebook-era material: report PDF, guide, graphs, old scripts, legacy FastF1 data, stale outputs |
 | `PitGenius_Models_0_3.ipynb` | coursework notebook (still at the root; it has the algorithm comparisons; no longer needed for outputs) |
 | `data/`, `outputs/`, `f1_cache/` | not in git (`f1_cache/` is the obsolete FastF1 cache, 87 MB, safe to delete) |
 | `JFLAP_*` | unrelated to PitGenius; left in place and ignored by git |
 
-Commands (project folder): `python -m pitgenius pull | clean | store | backtest`,
+Commands (project folder): `python -m pitgenius pull | clean | store | backtest | retrain | pull-upcoming | predict`,
 `python website/build_data.py`, `python -m unittest discover -s tests -t . -v`.
 
 Notes for the next steps:
@@ -128,8 +131,29 @@ Notes for the next steps:
   because penalties can change it. Weekend workflow: after qualifying run `pull-upcoming`, then
   `predict <folder>`; after the race run `pull`, `clean`, `backtest`.
 - `dataset.load(last_race=..., upcoming=...)`: run "as of" any race, or with an upcoming race added.
+- Step 7: `pitgenius/retrain.py` runs the backtest, then `history.check` (quality gate), then
+  `registry.train_final` + `registry.save` and appends to `metrics/history.jsonl` (pass or fail).
+  Gate: 0a/0b/Model 1/Model 2/overtaking/HMM must beat their baselines, DNF Brier skill > 0,
+  80% range coverage 0.75-0.90, and no gated metric worse than the last accepted run by more than
+  5% (MAEs) or 0.02-0.03 (skill, PR-AUC, F1). Strategy and replay are logged, not gated. A failed
+  gate saves no models (exit code 1) unless `--force`.
+- Saved version = `models/<r###-UTCtimestamp>/models.joblib` + `manifest.json` (data, git commit,
+  library versions, gate, metrics). It holds 0a + its 80% range offsets, 0b, 0c, Model 2, the pit-loss
+  stops (used by `predict`) and Model 1, overtaking GB and the HMM parameters (for Project A). Each fit
+  equals the walk-forward fit for the next race, so saved and fresh predictions are identical
+  (`tests/test_registry.py`). `predict` falls back to a fresh fit when the latest version is for a
+  different race (e.g. replays) or `--fresh` is given; the output records `race.model_version`.
+- `.gitignore` had `models/`, which also matched `pitgenius/models/`: the model code was missing from
+  commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-08**: Phase 2 step 7 done (retrain, versioned models, metric history).
+  - Commit `26a096d` (step 6, local).
+  - New `retrain` command, `registry.py`, `history.py`, `predict` uses saved models; `tests/test_registry.py`
+    (9 tests); full suite 17 tests pass (about 2.5 min).
+  - First retrain on 71 races: gate passed, version `r071-20261208T065534` (predicts race 72, 2 MB).
+  - Found and fixed the `.gitignore` pattern that excluded `pitgenius/models/` from git.
 
 - **2026-12-08**: Phase 2 step 6 done (next-race mode).
   - First commit `f735340` (local; coursework/ and the notebook excluded from git at the user's request).

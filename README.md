@@ -21,8 +21,9 @@ python -m pitgenius pull        # raw OpenF1 data -> data/openf1/ (resumable; ~3
 python -m pitgenius clean       # data/openf1/ -> data/clean/ (CSV) + Parquet copies
 python -m pitgenius store       # rebuild the Parquet copies only
 python -m pitgenius backtest    # walk-forward backtest of every model -> outputs/ (1-2 minutes)
+python -m pitgenius retrain     # backtest + quality gate + save models/<version> + log metrics/history.jsonl
 python -m pitgenius pull-upcoming               # after qualifying: next race weekend -> data/openf1/upcoming/
-python -m pitgenius predict <folder>            # predict that race -> outputs/upcoming/ (a few seconds)
+python -m pitgenius predict <folder>            # predict that race with the saved models -> outputs/upcoming/
 python website/build_data.py    # outputs/ -> website/data/
 python -m unittest discover -s tests -t . -v    # regression tests (backtest reproduces the reference; next-race mode matches it)
 ```
@@ -31,8 +32,12 @@ python -m unittest discover -s tests -t . -v    # regression tests (backtest rep
 
 | Path | What |
 |---|---|
-| `pitgenius/` | the package: `dataset.py` (loading, features), `models/` (one module per model), `simulator.py` (strategy + replay), `pipeline.py` (backtest), `outputs.py` (JSON), `ingest/` (pull, clean), `store.py` (Parquet) |
+| `pitgenius/` | the package: `dataset.py` (loading, features), `models/` (one module per model), `simulator.py` (strategy + replay), `pipeline.py` (backtest), `retrain.py` / `registry.py` / `history.py` (versioned models, metric history, quality gate), `predict.py` (next race), `outputs.py` (JSON), `ingest/` (pull, clean), `store.py` (Parquet) |
+| `metrics/history.jsonl` | one line per `retrain`: headline metrics and the quality-gate result (in git) |
+| `models/` | saved model versions, `registry.json` lists them (not in git) |
 | `tests/` | regression test and the reference outputs it compares against |
 | `website/` | static site reading the JSON outputs |
 | `coursework/` | the original coursework notebook material, report, figures and old scripts |
 | `data/`, `outputs/` | data and generated files (not in git) |
+
+After each race: `pull`, `clean`, `retrain`. After the next qualifying: `pull-upcoming`, `predict <folder>`.

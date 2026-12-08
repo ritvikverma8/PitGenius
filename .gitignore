@@ -5,7 +5,7 @@ f1_cache/
 # generated outputs (rebuilt by `python -m pitgenius backtest` and website/build_data.py)
 outputs/
 website/data/
-models/
+/models/
 
 # Python and notebooks
 __pycache__/

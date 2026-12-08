@@ -4,6 +4,7 @@
     python -m pitgenius clean [cleaner options]    data/openf1/ -> data/clean/ (CSV), then the Parquet store
     python -m pitgenius store                      rebuild the Parquet copies of data/clean/
     python -m pitgenius backtest [--no-write]      walk-forward backtest -> outputs/
+    python -m pitgenius retrain [--force]          backtest + quality gate + save models/<version> + metrics/history.jsonl
     python -m pitgenius pull-upcoming              after qualifying: next race weekend -> data/openf1/upcoming/
     python -m pitgenius predict <folder>           predict that race -> outputs/upcoming/
 
@@ -35,6 +36,10 @@ def main(argv=None):
     bt = sub.add_parser("backtest", help="run the walk-forward backtest and write outputs/")
     bt.add_argument("--no-write", action="store_true", help="evaluate only, do not write outputs/")
     bt.add_argument("--last-race", type=int, default=None, help="run as of this race_order (default: all races)")
+    rt = sub.add_parser("retrain", help="backtest, check the quality gate, save a new model version, log metrics")
+    rt.add_argument("--force", action="store_true", help="save the models even if the quality gate fails")
+    rt.add_argument("--no-write", action="store_true", help="do not rewrite outputs/")
+    rt.add_argument("--last-race", type=int, default=None, help="train as of this race_order (default: all races)")
     pu = sub.add_parser("pull-upcoming", help="after qualifying: fetch the next race weekend's pre-race data")
     pu.add_argument("--year", type=int, default=None)
     pu.add_argument("--meeting", type=int, default=None, help="meeting_key (default: the next race weekend)")
@@ -43,6 +48,7 @@ def main(argv=None):
     pr.add_argument("--laps", type=int, default=None, help="race lap count (default: last race at the circuit)")
     pr.add_argument("--last-race", type=int, default=None,
                     help="use only races up to this race_order (to replay a past race as if upcoming)")
+    pr.add_argument("--fresh", action="store_true", help="fit the models now instead of using the saved version")
     args = parser.parse_args(argv)
     if args.command == "store":
         from . import store
@@ -50,12 +56,18 @@ def main(argv=None):
     elif args.command == "backtest":
         from .pipeline import run_backtest
         run_backtest(write=not args.no_write, last_race=args.last_race)
+    elif args.command == "retrain":
+        from .retrain import retrain
+        out = retrain(write=not args.no_write, last_race=args.last_race, force=args.force)
+        if out["version"] is None:
+            sys.exit(1)
     elif args.command == "pull-upcoming":
         from .ingest import upcoming
         upcoming.pull(year=args.year, meeting_key=args.meeting)
     elif args.command == "predict":
         from .predict import predict
-        predict(args.folder, last_race=args.last_race, race_laps=args.laps)
+        predict(args.folder, last_race=args.last_race, race_laps=args.laps,
+                model_version=None if args.fresh else "latest")
 
 
 if __name__ == "__main__":
