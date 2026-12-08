@@ -1,0 +1,134 @@
+# PitGenius: project context and progress log
+
+Living file. Read this first in any new session; update it whenever something changes.
+Newest log entries at the top of the change log.
+
+## 1. What the project is
+
+PitGenius predicts Formula 1 races after qualifying (finishing position with an 80% range,
+P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
+
+- **Project B** (pre-race predictions + strategy): built as coursework (submitted Nov 2026), now
+  being turned into a real product.
+- **Project A** (live, lap-by-lap pit-wall decisions): **in scope**, Phase 5.
+- Solo developer (Ritvik). Coursework team is no longer involved.
+
+## 2. Plan and status
+
+| Phase | Step | Status |
+|---|---|---|
+| 1 Foundation | 1. Check OpenF1 live-data access | done (see section 5) |
+| | 2. Repository setup (git, archive coursework) | done; git initialised, **no commit yet** (waiting for user) |
+| | 3. Refactor notebook into `pitgenius/` package, reproduce the notebook's numbers | done: 44/44 prediction files byte-identical, 62 s vs 4-5 min |
+| | 4. Walk-forward backtest as an automatic test | done: `tests/test_backtest.py` (4 tests, about 1 min) |
+| | 5. Local storage (Parquet) with incremental, resumable pulls | done: Parquet store; puller resumable via manifest (pull not re-run since the move) |
+| 2 Project B for real races | 6. Next-race prediction mode (official grid, forecast weather, new-circuit fallbacks) | not started |
+| | 7. Retrain + versioned models + metric history | not started |
+| | 8. Scheduled automation on race weekends | not started |
+| 3 Website | 9. Dashboard pages | **basic local site done** (`website/`) |
+| | 10. Deploy | not decided (local only for now) |
+| 4 Fix weaknesses | 11. Start-tyre / compound-order term | not started |
+| | 12. Tyre-set availability | optional |
+| | 13. Multi-car simulator (overtaking model + Model 3) | not started |
+| | 14. Re-test replay vs grid | not started |
+| 5 Project A | 15-19. Live client + replay mode, live state + HMM, live strategy engine, live view, replay evaluation | not started |
+| 6 Polish | 20. Model cards, README, write-up | not started |
+
+Deadline set by user: basic website (everything except Phase 5) wanted by Tue 8 Dec 2026;
+agreed realistic scope was the local website first, then Phase 1.
+
+## 3. Reference numbers (reproduced exactly by the package; checked by `tests/test_backtest.py`)
+
+Walk-forward, 44 test races (race_order >= 25, 2025 Melbourne onward), seed 42.
+
+| Model | Metric | Value | Baseline |
+|---|---|---|---|
+| 0a finishing position (Ridge, base features) | MAE | 2.225 | grid 2.898 |
+| 0a 80% range | coverage | 0.843 | target 0.80 |
+| 0b race pace (Ridge, recency 24) | MAE % of lap | 0.529 | quali gap 0.636 |
+| 0c DNF (logistic, recency 12) | Brier skill vs season-to-date | +0.040 | 0 |
+| 1 lap time (XGBoost shape) | MAE s | 1.673 | constant lap 1.787 |
+| 2 degradation (poly d=2, per-track terms in fit) | lap-shape MAE s | 0.535 | per-compound slope 0.836 |
+| Strategy backtest | stop count / first-stop error | 0.636 / 7.65 laps | historical 0.545 / 6.63 |
+| Replay | Spearman (structural engine) | 0.576 | grid 0.785 |
+| Overtaking (gradient boosting) | PR-AUC / ROC AUC | 0.525 / 0.905 | gap bins 0.235 / 0.824 |
+| HMM safety-car detection (Viterbi) | macro F1 | 0.812 | threshold rule 0.569 |
+
+## 4. Decisions (do not reopen without reason)
+
+- Production models: 0a Ridge, 0b Ridge, 0c recency-weighted logistic, Model 2 (degree 2,
+  per-track terms used only during fitting), Model 1 XGBoost, Model 4 pit-loss table,
+  SC/VSC sampler, strategy simulator, overtaking GB, safety-car HMM. Model 3 kept for the
+  multi-car simulator (Phase 4).
+- Dropped from production (kept in `coursework/` as evidence): Huber, CART, random forest,
+  SVM, Bayesian logistic, LDA, recency-weighted Ridge variant, polynomial degree sweep,
+  Bayesian linear, practice long-run pace, circuit clustering, per-track terms in prediction.
+- Simulator is a strategy-comparison tool, not a finishing-order predictor (Model 0a does that).
+- Website: static, reads JSON only; no backend. Local first, deployment decided later.
+- OpenF1 use must stay non-commercial (see section 5).
+
+## 5. Facts established
+
+- **OpenF1 access** (checked 6 Dec 2026, openf1.org, /docs, /auth.html, /contact):
+  - Historical data: free, no authentication, 3 req/s and 30 req/min.
+  - Live data: paid "Sponsor" tier, EUR 9.90/month, OAuth2 token (1 h expiry); MQTT
+    (mqtt.openf1.org:8883), WebSocket (wss://mqtt.openf1.org:8084/mqtt) or REST; about 3 s
+    latency; 6 req/s, 60 req/min. "Live" = 30 min before to 30 min after a session.
+  - From 2026, pit `stop_duration` may be missing live (filled within hours).
+  - Terms: intended for non-commercial use and fan engagement; paid tiers are labelled
+    "Personal use"; credit appreciated, not required; contact OpenF1 for other use.
+- Data on disk: 68 races 2024-2026 up to the 2026 Brazilian GP (race_order 68). Later 2026
+  races not pulled yet.
+- Environment: Python 3.14, pandas 2.3, numpy 2.4, scikit-learn 1.9, xgboost 3.4, pyarrow
+  available; no pytest (tests use unittest); git 2.53.
+
+## 6. Repository layout and commands
+
+| Path | What |
+|---|---|
+| `PROJECT_CONTEXT.md` | this file |
+| `README.md`, `requirements.txt` | setup and commands; pinned library versions |
+| `pitgenius/config.py` | paths and constants (seed 42, test window from race_order 25, ...) |
+| `pitgenius/common.py` | decay weights, model fitting, Ridge pipeline, Spearman, race-level bootstrap, position scoring |
+| `pitgenius/dataset.py` | loads cleaned tables (Parquet if fresh, else CSV) and builds all pre-race features |
+| `pitgenius/models/` | `finishing` (0a), `pace` (0b), `dnf` (0c), `pitloss` (4), `degradation` (2), `laptime` (1), `position` (3), `overtaking`, `safety_car` (HMM) |
+| `pitgenius/simulator.py` | strategy optimiser, strategy backtest, replay check |
+| `pitgenius/pipeline.py` | `run_backtest()`: runs everything in the notebook's order |
+| `pitgenius/outputs.py` | writes `outputs/predictions/*.json` and `outputs/results_summary.json` |
+| `pitgenius/ingest/` | `pull.py` (was `openF1_dataPull.py`), `clean.py` (was `openf1_cleaning.py`) |
+| `pitgenius/store.py` | Parquet copies of `data/clean/` (laps 28.4 MB CSV -> 3.5 MB) |
+| `tests/` | `test_backtest.py` + `reference/` (the notebook's outputs) |
+| `website/` | static site; reads `website/data/site_data.js` built from `outputs/` |
+| `coursework/` | notebook-era material: report PDF, guide, graphs, old scripts, legacy FastF1 data, stale outputs |
+| `PitGenius_Models_0_3.ipynb` | coursework notebook (still at the root; it has the algorithm comparisons; no longer needed for outputs) |
+| `data/`, `outputs/`, `f1_cache/` | not in git (`f1_cache/` is the obsolete FastF1 cache, 87 MB, safe to delete) |
+| `JFLAP_*` | unrelated to PitGenius; left in place and ignored by git |
+
+Commands (project folder): `python -m pitgenius pull | clean | store | backtest`,
+`python website/build_data.py`, `python -m unittest discover -s tests -t . -v`.
+
+Notes for the next steps:
+- The package keeps only production models; the algorithm comparisons (Huber, CART, SVM, ...)
+  remain in the coursework notebook. `results_summary.json` therefore has fewer tables than the
+  notebook's; the website only uses the production rows.
+- `pull.py` default delay raised from 0.6 s to 2.1 s per call (OpenF1 free tier: 30 requests/min).
+- Parquet returns None for missing text values where CSV gives NaN; `dataset._read` normalises this.
+- Next-race mode (step 6) will need: predictions for a race with no result, the official grid
+  (penalties), forecast temperatures, and `fit on all races` versions of each model.
+
+## 7. Change log
+
+- **2026-12-06**: Phase 1 steps 2-5 done.
+  - Archived coursework into `coursework/` (moved, nothing deleted); `git init` + `.gitignore`; no commit yet.
+  - Built the `pitgenius/` package from the notebook's production models; `python -m pitgenius backtest`
+    reproduces all 44 prediction files byte-for-byte and every headline number to 9 decimals, in 62 s.
+  - Regression test `tests/test_backtest.py` (reference = notebook outputs in `tests/reference/`).
+  - Moved puller and cleaner into `pitgenius/ingest/`, absolute default paths, puller delay 2.1 s.
+  - Parquet store (`python -m pitgenius store`; `clean` rebuilds it automatically).
+  - Website now built from package outputs; `README.md` and `requirements.txt` added.
+- **2026-12-06**: Phase 1 started. Context file created. OpenF1 live access checked (section 5).
+- **2026-12-06**: Local static website built (`website/`): season, race and method pages;
+  reproduces model MAE 2.225 vs grid 2.898 from the JSON outputs.
+- **2026-11-18**: Coursework report finalised (captions, list tables, data cross-check).
+- **2026-11-18**: Notebook v4: added Huber, CART, SVM, Bayesian logistic (Laplace), circuit
+  clustering (PCA/FA/K-means/GMM/Ward) and safety-car HMM; 18 figures in `graphs/`.

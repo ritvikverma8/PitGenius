@@ -1,0 +1,390 @@
+{
+ "race": {
+  "year": 2026,
+  "circuit": "Suzuka",
+  "circuit_key": 46,
+  "race_order": 51,
+  "race_laps": 53
+ },
+ "strategy": {
+  "race_order": 51,
+  "circuit_key": 46,
+  "race_laps": 53,
+  "recommended": "H-M",
+  "stops": [
+   24
+  ],
+  "n_stops": 1,
+  "best_1stop_vs_2stop_s": -9.548757371395013,
+  "pit_window": [
+   18,
+   34
+  ],
+  "scenario_first_stop_range": [
+   25,
+   25
+  ],
+  "share_scen_1stop": 1.0,
+  "pit_loss": {
+   "GREEN": 23.05979032258063,
+   "SC": 15.341999999999956,
+   "VSC": 18.575999999999993
+  },
+  "sc_rate": 0.372,
+  "vsc_rate": 0.3
+ },
+ "drivers": [
+  {
+   "driver": "RUS",
+   "team": "Mercedes",
+   "grid": 2,
+   "pred_finish": 2.65,
+   "pred_rank": 1,
+   "range": [
+    1,
+    6
+   ],
+   "p_dnf": 0.036,
+   "pace_pct": -1.309,
+   "sim_gap_s": 9.5,
+   "actual_finish": 4,
+   "dnf": false
+  },
+  {
+   "driver": "ANT",
+   "team": "Mercedes",
+   "grid": 1,
+   "pred_finish": 2.91,
+   "pred_rank": 2,
+   "range": [
+    1,
+    7
+   ],
+   "p_dnf": 0.033,
+   "pace_pct": -1.362,
+   "sim_gap_s": 6.8,
+   "actual_finish": 1,
+   "dnf": false
+  },
+  {
+   "driver": "PIA",
+   "team": "McLaren",
+   "grid": 3,
+   "pred_finish": 2.94,
+   "pred_rank": 3,
+   "range": [
+    1,
+    7
+   ],
+   "p_dnf": 0.038,
+   "pace_pct": -1.494,
+   "sim_gap_s": 0.0,
+   "actual_finish": 2,
+   "dnf": false
+  },
+  {
+   "driver": "LEC",
+   "team": "Ferrari",
+   "grid": 4,
+   "pred_finish": 3.9,
+   "pred_rank": 4,
+   "range": [
+    1,
+    8
+   ],
+   "p_dnf": 0.042,
+   "pace_pct": -1.191,
+   "sim_gap_s": 15.5,
+   "actual_finish": 3,
+   "dnf": false
+  },
+  {
+   "driver": "NOR",
+   "team": "McLaren",
+   "grid": 5,
+   "pred_finish": 3.91,
+   "pred_rank": 5,
+   "range": [
+    1,
+    8
+   ],
+   "p_dnf": 0.042,
+   "pace_pct": -1.422,
+   "sim_gap_s": 3.7,
+   "actual_finish": 5,
+   "dnf": false
+  },
+  {
+   "driver": "HAM",
+   "team": "Ferrari",
+   "grid": 6,
+   "pred_finish": 5.8,
+   "pred_rank": 6,
+   "range": [
+    2,
+    10
+   ],
+   "p_dnf": 0.047,
+   "pace_pct": -0.944,
+   "sim_gap_s": 28.1,
+   "actual_finish": 6,
+   "dnf": false
+  },
+  {
+   "driver": "VER",
+   "team": "Red Bull Racing",
+   "grid": 11,
+   "pred_finish": 7.92,
+   "pred_rank": 7,
+   "range": [
+    5,
+    12
+   ],
+   "p_dnf": 0.062,
+   "pace_pct": -0.574,
+   "sim_gap_s": 47.1,
+   "actual_finish": 8,
+   "dnf": false
+  },
+  {
+   "driver": "HAD",
+   "team": "Red Bull Racing",
+   "grid": 8,
+   "pred_finish": 8.61,
+   "pred_rank": 8,
+   "range": [
+    5,
+    12
+   ],
+   "p_dnf": 0.05,
+   "pace_pct": -0.306,
+   "sim_gap_s": 60.8,
+   "actual_finish": 12,
+   "dnf": false
+  },
+  {
+   "driver": "GAS",
+   "team": "Alpine",
+   "grid": 7,
+   "pred_finish": 9.75,
+   "pred_rank": 9,
+   "range": [
+    6,
+    14
+   ],
+   "p_dnf": 0.045,
+   "pace_pct": 0.008,
+   "sim_gap_s": 76.9,
+   "actual_finish": 7,
+   "dnf": false
+  },
+  {
+   "driver": "BOR",
+   "team": "Audi",
+   "grid": 9,
+   "pred_finish": 10.23,
+   "pred_rank": 10,
+   "range": [
+    7,
+    14
+   ],
+   "p_dnf": 0.058,
+   "pace_pct": 0.025,
+   "sim_gap_s": 77.8,
+   "actual_finish": 13,
+   "dnf": false
+  },
+  {
+   "driver": "LIN",
+   "team": "Racing Bulls",
+   "grid": 10,
+   "pred_finish": 10.5,
+   "pred_rank": 11,
+   "range": [
+    7,
+    14
+   ],
+   "p_dnf": 0.06,
+   "pace_pct": -0.203,
+   "sim_gap_s": 66.1,
+   "actual_finish": 14,
+   "dnf": false
+  },
+  {
+   "driver": "OCO",
+   "team": "Haas F1 Team",
+   "grid": 12,
+   "pred_finish": 11.36,
+   "pred_rank": 12,
+   "range": [
+    8,
+    15
+   ],
+   "p_dnf": 0.063,
+   "pace_pct": 0.044,
+   "sim_gap_s": 78.7,
+   "actual_finish": 10,
+   "dnf": false
+  },
+  {
+   "driver": "HUL",
+   "team": "Audi",
+   "grid": 13,
+   "pred_finish": 11.98,
+   "pred_rank": 13,
+   "range": [
+    9,
+    16
+   ],
+   "p_dnf": 0.073,
+   "pace_pct": 0.221,
+   "sim_gap_s": 87.8,
+   "actual_finish": 11,
+   "dnf": false
+  },
+  {
+   "driver": "LAW",
+   "team": "Racing Bulls",
+   "grid": 14,
+   "pred_finish": 12.54,
+   "pred_rank": 14,
+   "range": [
+    9,
+    16
+   ],
+   "p_dnf": 0.07,
+   "pace_pct": 0.033,
+   "sim_gap_s": 78.2,
+   "actual_finish": 9,
+   "dnf": false
+  },
+  {
+   "driver": "SAI",
+   "team": "Williams",
+   "grid": 16,
+   "pred_finish": 13.15,
+   "pred_rank": 15,
+   "range": [
+    10,
+    17
+   ],
+   "p_dnf": 0.081,
+   "pace_pct": 0.21,
+   "sim_gap_s": 87.2,
+   "actual_finish": 15,
+   "dnf": false
+  },
+  {
+   "driver": "BEA",
+   "team": "Haas F1 Team",
+   "grid": 18,
+   "pred_finish": 13.79,
+   "pred_rank": 16,
+   "range": [
+    10,
+    18
+   ],
+   "p_dnf": 0.078,
+   "pace_pct": 0.32,
+   "sim_gap_s": 92.9,
+   "actual_finish": null,
+   "dnf": true
+  },
+  {
+   "driver": "ALB",
+   "team": "Williams",
+   "grid": 17,
+   "pred_finish": 14.01,
+   "pred_rank": 17,
+   "range": [
+    11,
+    18
+   ],
+   "p_dnf": 0.084,
+   "pace_pct": 0.463,
+   "sim_gap_s": 100.2,
+   "actual_finish": 20,
+   "dnf": false
+  },
+  {
+   "driver": "COL",
+   "team": "Alpine",
+   "grid": 15,
+   "pred_finish": 14.75,
+   "pred_rank": 18,
+   "range": [
+    11,
+    19
+   ],
+   "p_dnf": 0.068,
+   "pace_pct": 0.572,
+   "sim_gap_s": 105.8,
+   "actual_finish": 16,
+   "dnf": false
+  },
+  {
+   "driver": "ALO",
+   "team": "Aston Martin",
+   "grid": 21,
+   "pred_finish": 15.68,
+   "pred_rank": 19,
+   "range": [
+    12,
+    19
+   ],
+   "p_dnf": 0.119,
+   "pace_pct": 1.461,
+   "sim_gap_s": 150.0,
+   "actual_finish": 18,
+   "dnf": false
+  },
+  {
+   "driver": "PER",
+   "team": "Cadillac",
+   "grid": 19,
+   "pred_finish": 16.13,
+   "pred_rank": 20,
+   "range": [
+    13,
+    20
+   ],
+   "p_dnf": 0.104,
+   "pace_pct": 2.095,
+   "sim_gap_s": 150.0,
+   "actual_finish": 17,
+   "dnf": false
+  },
+  {
+   "driver": "BOT",
+   "team": "Cadillac",
+   "grid": 20,
+   "pred_finish": 16.31,
+   "pred_rank": 21,
+   "range": [
+    13,
+    20
+   ],
+   "p_dnf": 0.096,
+   "pace_pct": 2.001,
+   "sim_gap_s": 150.0,
+   "actual_finish": 19,
+   "dnf": false
+  },
+  {
+   "driver": "STR",
+   "team": "Aston Martin",
+   "grid": 22,
+   "pred_finish": 18.51,
+   "pred_rank": 22,
+   "range": [
+    15,
+    22
+   ],
+   "p_dnf": 0.13,
+   "pace_pct": 1.893,
+   "sim_gap_s": 150.0,
+   "actual_finish": null,
+   "dnf": true
+  }
+ ]
+}

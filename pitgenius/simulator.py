@@ -1,0 +1,191 @@
+"""Strategy simulator: recommends a pit strategy and pit window from pre-race information.
+
+Candidates: every 1-stop and 2-stop plan with at least two dry compounds, stints of 6 laps or more and
+no longer than the 95th-percentile stint length per compound in earlier races. Each plan is costed in
+400 sampled safety-car / VSC scenarios: compound offsets + wear (Model 2) + each stop's pit loss
+(Model 4) for that lap's condition. Base pace and fuel are equal for every plan, so they cancel.
+"""
+from itertools import product
+
+import numpy as np
+import pandas as pd
+
+from .config import COMP_LETTER, SEED, SLICKS, TEST_START
+from .models import degradation, pitloss
+
+N_SCEN, MIN_STINT, START_AGE, WINDOW_TOL = 400, 6, 2, 3.0
+
+
+def model2_cost(m2_model, c, temp, max_age):
+    """Per-lap compound offset + wear (lap-ratio units) for tyre ages 0..max_age."""
+    m = m2_model
+    return (m["beta"]["is_soft"] * (c == "SOFT") + m["beta"]["is_hard"] * (c == "HARD")
+            + degradation.wear_curve(m, c, temp, max_age))
+
+
+def recommend(d, st, m2_model, r):
+    """Recommended plan for race r, using data from earlier races only."""
+    races, laps, events = d.races, d.laps, d.events
+    rw = races[races.race_order == r].iloc[0]
+    circ, n_laps, pole_t = rw.circuit_key, int(rw.race_laps), rw.pole
+    temp = float(rw.mean_track_temp) if pd.notna(rw.mean_track_temp) else 35.0
+    pl = pitloss.table(st, r, circ)
+    prior_laps = laps[(laps.race_order < r) & laps.compound.isin(SLICKS)]
+    stints = prior_laps.groupby(["race_session_key", "driver_number", "stint_number"]).agg(
+        n=("lap_number", "size"), c=("compound", "first"))
+    max_len = stints[stints.n >= 3].groupby("c").n.quantile(0.95).round().astype(int).to_dict()
+
+    # candidate plans: (compound sequence, stop laps)
+    cands = []
+    for seq in product(SLICKS, repeat=2):
+        if len(set(seq)) == 2:
+            cands += [(seq, (p,)) for p in range(MIN_STINT, n_laps - MIN_STINT + 1)
+                      if p <= max_len[seq[0]] and n_laps - p <= max_len[seq[1]]]
+    for seq in product(SLICKS, repeat=3):
+        if len(set(seq)) >= 2:
+            cands += [(seq, (p1, p2)) for p1 in range(MIN_STINT, n_laps - 2 * MIN_STINT + 1, 2) if p1 <= max_len[seq[0]]
+                      for p2 in range(p1 + MIN_STINT, n_laps - MIN_STINT + 1, 2)
+                      if p2 - p1 <= max_len[seq[1]] and n_laps - p2 <= max_len[seq[2]]]
+
+    # tyre cost of every plan (seconds); the same in every scenario
+    cum = {c: np.concatenate([[0.0], np.cumsum(model2_cost(m2_model, c, temp, n_laps + START_AGE + 1) * pole_t)])
+           for c in SLICKS}
+    tyre = np.zeros(len(cands))
+    stops = np.full((len(cands), 2), -1)
+    for i, (seq, ps) in enumerate(cands):
+        bounds = (0,) + ps + (n_laps,)
+        for j, c in enumerate(seq):
+            a0 = START_AGE if j == 0 else 0
+            tyre[i] += cum[c][a0 + bounds[j + 1] - bounds[j]] - cum[c][a0]
+        stops[i, :len(ps)] = ps
+
+    # SC/VSC scenarios: lap status 0 green, 1 SC, 2 VSC
+    rng = np.random.default_rng(SEED + r)
+    prior_races = races[races.race_order < r]
+    status = np.zeros((N_SCEN, n_laps + 2), dtype=np.int8)
+    rates = {}
+    for code, kind, col in [(2, "VSC", "n_vsc"), (1, "SC", "n_sc")]:        # SC drawn last, overrides VSC
+        at_track = prior_races[prior_races.circuit_key == circ]
+        rates[kind] = (at_track[col].sum() + 3 * prior_races[col].mean()) / (len(at_track) + 3)
+        ev_ = events[(events.race_order < r) & (events.kind == kind) & events.lap_start.notna() & events.lap_end.notna()]
+        frac = (ev_.lap_start / ev_.race_session_key.map(races.set_index("race_session_key").race_laps)).clip(0, 1).to_numpy()
+        length = (ev_.lap_end - ev_.lap_start + 1).clip(1, 8).to_numpy().astype(int)
+        counts = rng.poisson(rates[kind], N_SCEN)
+        for i in np.nonzero(counts)[0]:
+            for j in rng.integers(len(frac), size=counts[i]):
+                s = max(2, int(round(frac[j] * n_laps)))
+                status[i, s:s + length[j]] = code
+    loss_by_lap = np.choose(status[:, :n_laps + 1], [pl["GREEN"], pl["SC"], pl["VSC"]]).astype(float)
+    pit = np.zeros((N_SCEN, len(cands)))
+    for j in range(2):
+        has = stops[:, j] >= 0
+        pit[:, has] += loss_by_lap[:, stops[has, j]]
+
+    total = tyre[None, :] + pit
+    expected = total.mean(0)
+    best = int(np.argmin(expected))
+    n_stops = (stops >= 0).sum(1)
+    window_ok = (n_stops == n_stops[best]) & (expected <= expected[best] + WINDOW_TOL)
+    first_per_scen = np.sort(stops[total.argmin(1), 0])
+    k = int(np.ceil(0.7 * N_SCEN))
+    i0 = int(np.argmin(first_per_scen[k - 1:] - first_per_scen[:N_SCEN - k + 1]))
+    label = lambda seq: "-".join(COMP_LETTER[c] for c in seq)
+    return {"race_order": int(r), "circuit_key": int(circ), "race_laps": n_laps,
+            "recommended": label(cands[best][0]), "stops": [int(p) for p in cands[best][1]],
+            "n_stops": int(n_stops[best]),
+            "best_1stop_vs_2stop_s": float(expected[n_stops == 1].min() - expected[n_stops == 2].min()),
+            "pit_window": [int(stops[window_ok, 0].min()), int(stops[window_ok, 0].max())],
+            "scenario_first_stop_range": [int(first_per_scen[i0]), int(first_per_scen[i0 + k - 1])],
+            "share_scen_1stop": float((n_stops[total.argmin(1)] == 1).mean()),
+            "pit_loss": pl, "sc_rate": float(rates["SC"]), "vsc_rate": float(rates["VSC"])}
+
+
+def sim_races(d):
+    """Test races the simulator runs on: dry, no red flag, complete lap data."""
+    r = d.races
+    incomplete = d.laps.loc[d.laps.race_laps_incomplete, "race_session_key"]
+    return r[(r.race_order >= TEST_START) & ~r.race_session_key.isin(d.wet_races | d.red_races)
+             & ~r.race_session_key.isin(incomplete)]
+
+
+def _top10_strategies(d):
+    laps, pits, dr = d.laps, d.pits, d.dr
+    stint_seq = (laps[laps.compound.notna()].sort_values("lap_number")
+                 .groupby(["race_session_key", "driver_number", "stint_number"]).compound.first()
+                 .groupby(level=[0, 1]).apply(lambda s: "-".join(COMP_LETTER.get(x, "?") for x in s)).rename("strategy"))
+    real_stops = pits[pits.lap_status != "RED"].groupby(["race_session_key", "driver_number"]).lap_number.agg(
+        first_stop="min", n_stops="size")
+    top10 = (dr[dr.target_eligible & (dr.finish_position <= 10)][["race_session_key", "race_order", "circuit_key", "driver_number"]]
+             .join(stint_seq, on=["race_session_key", "driver_number"])
+             .join(real_stops, on=["race_session_key", "driver_number"]))
+    top10["n_stops"] = top10.n_stops.fillna(0).astype(int)
+    top10["first_frac"] = top10.first_stop / top10.race_order.map(d.race_laps_of)
+    return top10[~top10.race_session_key.isin(d.wet_races | d.red_races) & ~top10.strategy.str.contains(r"\?", na=True)]
+
+
+def backtest(d, st, m2_models):
+    """Recommend for every simulated test race and compare with the top-10 finishers and history."""
+    top10 = _top10_strategies(d)
+    circ_name = d.circ_name
+    rows, recs = [], {}
+    for r in sim_races(d).race_order:
+        rec = recs[r] = recommend(d, st, m2_models[r], r)
+        actual = top10[top10.race_order == r]
+        if actual.empty:
+            continue
+        hist = top10[(top10.race_order < r) & (top10.circuit_key == rec["circuit_key"])]
+        if hist.empty:
+            hist = top10[top10.race_order < r]
+        actual_mode, hist_mode = actual.strategy.mode().iloc[0], hist.strategy.mode().iloc[0]
+        actual_first, actual_stops = actual.first_stop.median(), int(actual.n_stops.mode().iloc[0])
+        rows.append({
+            "race_order": r, "circuit": circ_name[rec["circuit_key"]], "actual (top-10 mode)": actual_mode,
+            "model": f"{rec['recommended']} {rec['stops']}", "historical": hist_mode,
+            "top-10 first stops in window": actual.first_stop.between(*rec["pit_window"]).mean(),
+            "stops ok (model)": rec["n_stops"] == actual_stops, "stops ok (hist)": hist_mode.count("-") == actual_stops,
+            "compounds ok (model)": set(rec["recommended"].split("-")) == set(actual_mode.split("-")),
+            "compounds ok (hist)": set(hist_mode.split("-")) == set(actual_mode.split("-")),
+            "order ok (model)": rec["recommended"] == actual_mode, "order ok (hist)": hist_mode == actual_mode,
+            "first-stop error (model)": abs(rec["stops"][0] - actual_first),
+            "first-stop error (hist)": abs(hist.first_frac.median() * rec["race_laps"] - actual_first)})
+    bt = pd.DataFrame(rows)
+    summary = pd.DataFrame({who: [bt[f"stops ok ({k})"].mean(), bt[f"compounds ok ({k})"].mean(),
+                                  bt[f"order ok ({k})"].mean(), bt[f"first-stop error ({k})"].mean()]
+                            for who, k in [("simulator", "model"), ("historical baseline", "hist")]},
+                           index=["stop count matches top-10 mode", "compounds used match", "compound order matches",
+                                  "first-stop lap error (laps)"])
+    return bt, summary, recs
+
+
+def replay(d, st, lap_preds):
+    """Rebuild each lead-lap finisher's race with their real strategy; compare time and order."""
+    from .common import race_spearman
+    from .models.laptime import ENGINES
+    laps, pits, dr = d.laps, d.pits, d.dr
+    rows = []
+    for rk, r, circ, n_laps in sim_races(d)[["race_session_key", "race_order", "circuit_key", "race_laps"]].itertuples(index=False):
+        pl = pitloss.table(st, r, circ)
+        L = laps[laps.race_session_key == rk].merge(lap_preds, on=["race_session_key", "driver_number", "lap_number"], how="left")
+        finishers = dr[(dr.race_session_key == rk) & dr.target_eligible & (dr.laps_completed == n_laps)]
+        for drv in finishers.itertuples():
+            x = L[L.driver_number == drv.driver_number].sort_values("lap_number")
+            if len(x) != n_laps or x.lap_duration.isna().any():
+                continue
+            exogenous = (x.lap_number == 1) | (x.status != "GREEN") | x.is_restart_lap
+            stops = pits[(pits.race_session_key == rk) & (pits.driver_number == drv.driver_number) & (pits.lap_status != "RED")]
+            loss = sum(pl["GREEN"] if gf else pl.get(s, pl["GREEN"]) for gf, s in zip(stops.green_flag_stop, stops.lap_status))
+            row = {"race_order": r, "actual": x.lap_duration.sum(), "finish_position": drv.finish_position,
+                   "grid_position": drv.grid_position}
+            for c in ENGINES.values():
+                row[c] = np.where(exogenous, x.lap_duration, x[c].fillna(x.lap_duration)).sum() + loss
+            rows.append(row)
+    rep = pd.DataFrame(rows)
+    out = []
+    for name, c in list(ENGINES.items()) + [("Grid order (no simulation)", "grid_position")]:
+        row = {"engine": name, "Spearman vs finish": race_spearman(rep, c)}
+        if c != "grid_position":
+            err = rep[c] - rep.actual
+            row.update({"total-time MAE (s)": err.abs().mean(), "MAE % of race": (err.abs() / rep.actual).mean() * 100,
+                        "within-race MAE (s)": (err - err.groupby(rep.race_order).transform("mean")).abs().mean()})
+        out.append(row)
+    return pd.DataFrame(out).set_index("engine")

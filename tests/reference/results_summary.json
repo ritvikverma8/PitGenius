@@ -1,0 +1,776 @@
+{
+ "model0_finish": [
+  {
+   "model": "Grid (baseline)",
+   "MAE": 2.8984363482235,
+   "MAE lo": 2.6071337329788378,
+   "MAE hi": 3.2014618839461617,
+   "RMSE": 4.09858994434178,
+   "Spearman": 0.7708484497958181,
+   "within 2 places": 0.5838751625487646,
+   "dMAE vs grid": 0.0,
+   "dMAE 95% CI": "[+0.00, +0.00]",
+   "races better than grid": 0.0
+  },
+  {
+   "model": "Quali (baseline)",
+   "MAE": 2.812762367706253,
+   "MAE lo": 2.5423134858508796,
+   "MAE hi": 3.0961258674622165,
+   "RMSE": 3.8863905116911255,
+   "Spearman": 0.7874826991893555,
+   "within 2 places": 0.5903771131339401,
+   "dMAE vs grid": -0.08567398051724676,
+   "dMAE 95% CI": "[-0.17, -0.02]",
+   "races better than grid": 0.29545454545454547
+  },
+  {
+   "model": "Ridge | base",
+   "MAE": 2.2254388930311113,
+   "MAE lo": 2.0410348408553927,
+   "MAE hi": 2.4261315947037283,
+   "RMSE": 2.951169811911162,
+   "Spearman": 0.8120915784421977,
+   "within 2 places": 0.5617685305591678,
+   "dMAE vs grid": -0.6729974551923885,
+   "dMAE 95% CI": "[-0.85, -0.50]",
+   "races better than grid": 0.8409090909090909
+  },
+  {
+   "model": "Ridge | + long-run",
+   "MAE": 2.2356930707134164,
+   "MAE lo": 2.049442959023254,
+   "MAE hi": 2.4404880628693997,
+   "RMSE": 2.963561700629759,
+   "Spearman": 0.8093179330988929,
+   "within 2 places": 0.5630689206762028,
+   "dMAE vs grid": -0.6627432775100836,
+   "dMAE 95% CI": "[-0.85, -0.49]",
+   "races better than grid": 0.8636363636363636
+  },
+  {
+   "model": "Ridge, recency-weighted | base",
+   "MAE": 2.232936259466498,
+   "MAE lo": 2.0548477863386263,
+   "MAE hi": 2.429792501565054,
+   "RMSE": 2.9490468548149846,
+   "Spearman": 0.812238651441438,
+   "within 2 places": 0.5474642392717816,
+   "dMAE vs grid": -0.665500088757002,
+   "dMAE 95% CI": "[-0.85, -0.49]",
+   "races better than grid": 0.8181818181818182
+  },
+  {
+   "model": "Ridge, recency-weighted | + long-run",
+   "MAE": 2.2442900944485302,
+   "MAE lo": 2.061309412746318,
+   "MAE hi": 2.445062226163954,
+   "RMSE": 2.962655652783877,
+   "Spearman": 0.8114018334606571,
+   "within 2 places": 0.5448634590377113,
+   "dMAE vs grid": -0.6541462537749698,
+   "dMAE 95% CI": "[-0.84, -0.48]",
+   "races better than grid": 0.8409090909090909
+  },
+  {
+   "model": "Random forest | base",
+   "MAE": 2.3604154217529416,
+   "MAE lo": 2.1647969706891876,
+   "MAE hi": 2.566607021703668,
+   "RMSE": 3.09410546105163,
+   "Spearman": 0.793980593709696,
+   "within 2 places": 0.5305591677503251,
+   "dMAE vs grid": -0.5380209264705584,
+   "dMAE 95% CI": "[-0.69, -0.39]",
+   "races better than grid": 0.8636363636363636
+  },
+  {
+   "model": "Random forest | + long-run",
+   "MAE": 2.348846400363922,
+   "MAE lo": 2.1559065964416524,
+   "MAE hi": 2.553148644465728,
+   "RMSE": 3.0775608404189367,
+   "Spearman": 0.7957054877527014,
+   "within 2 places": 0.5357607282184655,
+   "dMAE vs grid": -0.549589947859578,
+   "dMAE 95% CI": "[-0.70, -0.40]",
+   "races better than grid": 0.8409090909090909
+  },
+  {
+   "model": "Gradient boosting | base",
+   "MAE": 2.35898943576766,
+   "MAE lo": 2.168820419592443,
+   "MAE hi": 2.55596042990693,
+   "RMSE": 3.0738178917328463,
+   "Spearman": 0.8056179566047988,
+   "within 2 places": 0.5279583875162549,
+   "dMAE vs grid": -0.5394469124558398,
+   "dMAE 95% CI": "[-0.71, -0.37]",
+   "races better than grid": 0.7727272727272727
+  },
+  {
+   "model": "Gradient boosting | + long-run",
+   "MAE": 2.3699714253611295,
+   "MAE lo": 2.1853569030259314,
+   "MAE hi": 2.560778406092262,
+   "RMSE": 3.0832161677073993,
+   "Spearman": 0.8065819435981976,
+   "within 2 places": 0.5279583875162549,
+   "dMAE vs grid": -0.5284649228623703,
+   "dMAE 95% CI": "[-0.71, -0.35]",
+   "races better than grid": 0.7954545454545454
+  },
+  {
+   "model": "Huber regression | base",
+   "MAE": 2.2385382615365654,
+   "MAE lo": 2.0447925701969822,
+   "MAE hi": 2.447613090155643,
+   "RMSE": 3.0029606813322705,
+   "Spearman": 0.8100171178151054,
+   "within 2 places": 0.5643693107932379,
+   "dMAE vs grid": -0.6598980866869341,
+   "dMAE 95% CI": "[-0.83, -0.50]",
+   "races better than grid": 0.9090909090909091
+  },
+  {
+   "model": "Huber regression | + long-run",
+   "MAE": 2.248328948205147,
+   "MAE lo": 2.051083318731465,
+   "MAE hi": 2.4632778505389203,
+   "RMSE": 3.0154766887308964,
+   "Spearman": 0.8069949400444757,
+   "within 2 places": 0.5630689206762028,
+   "dMAE vs grid": -0.6501074000183528,
+   "dMAE 95% CI": "[-0.81, -0.49]",
+   "races better than grid": 0.8863636363636364
+  },
+  {
+   "model": "CART | base",
+   "MAE": 2.3927072612016556,
+   "MAE lo": 2.209400809709013,
+   "MAE hi": 2.5872900898569116,
+   "RMSE": 3.1485349025286777,
+   "Spearman": 0.7900770411219328,
+   "within 2 places": 0.5357607282184655,
+   "dMAE vs grid": -0.505729087021844,
+   "dMAE 95% CI": "[-0.67, -0.34]",
+   "races better than grid": 0.7954545454545454
+  },
+  {
+   "model": "CART | + long-run",
+   "MAE": 2.3855594651848455,
+   "MAE lo": 2.2005131299775478,
+   "MAE hi": 2.5791831789733792,
+   "RMSE": 3.1516228364016015,
+   "Spearman": 0.7876570539883233,
+   "within 2 places": 0.52925877763329,
+   "dMAE vs grid": -0.5128768830386542,
+   "dMAE 95% CI": "[-0.68, -0.35]",
+   "races better than grid": 0.7954545454545454
+  }
+ ],
+ "model0_pace": [
+  {
+   "index": "Quali gap (baseline)",
+   "MAE (% of lap)": 0.636279404889666,
+   "Spearman": 0.7757502917806531
+  },
+  {
+   "index": "Ridge",
+   "MAE (% of lap)": 0.5294301319354398,
+   "Spearman": 0.8006082235772753
+  },
+  {
+   "index": "Ridge + long-run pace",
+   "MAE (% of lap)": 0.5296542075977871,
+   "Spearman": 0.8026255421622053
+  }
+ ],
+ "model0_dnf": [
+  {
+   "model": "Constant rate (baseline)",
+   "Brier": 0.12422425948464452,
+   "Brier skill": -0.010035451209474688,
+   "skill lo": -0.024150507470543776,
+   "skill hi": 0.004760583186021255,
+   "log loss": 0.4162109922841657,
+   "AUC": 0.5409208819714656,
+   "mean p": 0.11201851714276238
+  },
+  {
+   "model": "Season-to-date (baseline)",
+   "Brier": 0.12298999934694493,
+   "Brier skill": 0.0,
+   "skill lo": -0.0,
+   "skill hi": -0.0,
+   "log loss": 0.41090537415068246,
+   "AUC": 0.5371794871794872,
+   "mean p": 0.13816231166748058
+  },
+  {
+   "model": "Logistic, recency-weighted (production)",
+   "Brier": 0.11803364479139974,
+   "Brier skill": 0.04029884203482037,
+   "skill lo": 0.00879271156189594,
+   "skill hi": 0.06683013119677586,
+   "log loss": 0.39555646715231824,
+   "AUC": 0.6323356280554724,
+   "mean p": 0.14928752502039416
+  },
+  {
+   "model": "Logistic regression",
+   "Brier": 0.11862784590505332,
+   "Brier skill": 0.035467545857824856,
+   "skill lo": 0.0077125831295442706,
+   "skill hi": 0.06118133526729404,
+   "log loss": 0.39778480198514826,
+   "AUC": 0.6348099371445676,
+   "mean p": 0.13569880333104797
+  },
+  {
+   "model": "LDA",
+   "Brier": 0.11900977005073177,
+   "Brier skill": 0.03236221902063163,
+   "skill lo": 0.0017069050983352168,
+   "skill hi": 0.060195217714043174,
+   "log loss": 0.40250058495159213,
+   "AUC": 0.6345904419834381,
+   "mean p": 0.13957523211702305
+  },
+  {
+   "model": "Random forest",
+   "Brier": 0.11970729239078262,
+   "Brier skill": 0.026690844569419503,
+   "skill lo": -0.006109175245541958,
+   "skill hi": 0.05483835016664217,
+   "log loss": 0.40315206167178386,
+   "AUC": 0.6066147859922179,
+   "mean p": 0.12353765041855
+  },
+  {
+   "model": "Bayesian logistic (Laplace)",
+   "Brier": 0.11853729699370276,
+   "Brier skill": 0.03620377572880096,
+   "skill lo": 0.008744542061712074,
+   "skill hi": 0.0614915215153059,
+   "log loss": 0.3969339735932885,
+   "AUC": 0.6355282849446273,
+   "mean p": 0.14124281107445705
+  },
+  {
+   "model": "SVM (RBF kernel)",
+   "Brier": 0.12134862526965877,
+   "Brier skill": 0.01334558977153888,
+   "skill lo": -0.011794153829243537,
+   "skill hi": 0.039715930796727014,
+   "log loss": 0.4081219092748958,
+   "AUC": 0.5735707871894643,
+   "mean p": 0.12130901484124662
+  },
+  {
+   "model": "CART",
+   "Brier": 0.12260016833733299,
+   "Brier skill": 0.0031696155108698054,
+   "skill lo": -0.04424671040664158,
+   "skill hi": 0.045497485694343684,
+   "log loss": 0.4529536534693509,
+   "AUC": 0.6315524294123516,
+   "mean p": 0.12464480125283346
+  }
+ ],
+ "model1_laptime": [
+  {
+   "index": "Constant lap per driver",
+   "MAE (s)": 1.7869756434922512,
+   "median AE (s)": 1.092548492231856,
+   "bias (s)": 0.7267232049487191
+  },
+  {
+   "index": "Model 2 structural",
+   "MAE (s)": 1.8380949013092858,
+   "median AE (s)": 1.051428144694441,
+   "bias (s)": 1.0800573365922868
+  },
+  {
+   "index": "Model 1 XGBoost",
+   "MAE (s)": 1.6731732239099875,
+   "median AE (s)": 0.9564564909279056,
+   "bias (s)": 0.7719626177827742
+  },
+  {
+   "index": "Model 2, true pace (oracle)",
+   "MAE (s)": 1.8214663837736071,
+   "median AE (s)": 1.0486789412780695,
+   "bias (s)": 1.0327163818879477
+  }
+ ],
+ "t3_degradation": [
+  {
+   "model": "No change",
+   "MAE (s)": 0.8254741721968542,
+   "MAE lo": 0.7752238924925932,
+   "MAE hi": 0.8809539739814178,
+   "MAE 2025 (choose degree)": 0.8343384596036433,
+   "MAE 2026 (test)": 0.8150455987771018,
+   "max curve drop (s)": NaN,
+   "eligible for simulator": false,
+   "2026 vs Model 2 (s)": NaN
+  },
+  {
+   "model": "Per-compound slope (baseline)",
+   "MAE (s)": 0.8358578456332152,
+   "MAE lo": 0.7833837331104504,
+   "MAE hi": 0.8929551796392609,
+   "MAE 2025 (choose degree)": 0.857661134668563,
+   "MAE 2026 (test)": 0.8102069173563358,
+   "max curve drop (s)": 0.7037779681476733,
+   "eligible for simulator": false,
+   "2026 vs Model 2 (s)": NaN
+  },
+  {
+   "model": "Polynomial d=1",
+   "MAE (s)": 0.5366622589963731,
+   "MAE lo": 0.4785387377375943,
+   "MAE hi": 0.6070382255172562,
+   "MAE 2025 (choose degree)": 0.4889999181380077,
+   "MAE 2026 (test)": 0.5927356011826856,
+   "max curve drop (s)": 0.0,
+   "eligible for simulator": true,
+   "2026 vs Model 2 (s)": NaN
+  },
+  {
+   "model": "Polynomial d=2",
+   "MAE (s)": 0.5351930431995608,
+   "MAE lo": 0.47689325889838274,
+   "MAE hi": 0.605775584907913,
+   "MAE 2025 (choose degree)": 0.4872159306796462,
+   "MAE 2026 (test)": 0.5916367049876956,
+   "max curve drop (s)": 0.0,
+   "eligible for simulator": true,
+   "2026 vs Model 2 (s)": "+0.0000 [+0.0000, +0.0000]"
+  },
+  {
+   "model": "Polynomial d=3",
+   "MAE (s)": 0.5361953282731237,
+   "MAE lo": 0.4775214684715128,
+   "MAE hi": 0.6072617069752733,
+   "MAE 2025 (choose degree)": 0.4878255891742863,
+   "MAE 2026 (test)": 0.5931009036835203,
+   "max curve drop (s)": 0.0,
+   "eligible for simulator": true,
+   "2026 vs Model 2 (s)": NaN
+  },
+  {
+   "model": "Polynomial d=4",
+   "MAE (s)": 0.5374826066760763,
+   "MAE lo": 0.4779325813301864,
+   "MAE hi": 0.608630293879094,
+   "MAE 2025 (choose degree)": 0.48811322462198137,
+   "MAE 2026 (test)": 0.5955642326220704,
+   "max curve drop (s)": 0.0,
+   "eligible for simulator": true,
+   "2026 vs Model 2 (s)": NaN
+  },
+  {
+   "model": "Polynomial d=5",
+   "MAE (s)": 0.5380232412815837,
+   "MAE lo": 0.4778410260721014,
+   "MAE hi": 0.6092264036736103,
+   "MAE 2025 (choose degree)": 0.4878361199186366,
+   "MAE 2026 (test)": 0.5970669134732863,
+   "max curve drop (s)": 0.0,
+   "eligible for simulator": true,
+   "2026 vs Model 2 (s)": NaN
+  },
+  {
+   "model": "Polynomial d=6",
+   "MAE (s)": 0.5407426254211642,
+   "MAE lo": 0.47904480226156576,
+   "MAE hi": 0.6144934052447646,
+   "MAE 2025 (choose degree)": 0.48857639307458767,
+   "MAE 2026 (test)": 0.6021146634759602,
+   "max curve drop (s)": 0.05724211625361104,
+   "eligible for simulator": true,
+   "2026 vs Model 2 (s)": NaN
+  },
+  {
+   "model": "Polynomial d=2 + per-track terms",
+   "MAE (s)": 0.5477675254018982,
+   "MAE lo": 0.482567811838504,
+   "MAE hi": 0.6228655817791269,
+   "MAE 2025 (choose degree)": 0.5094936578519931,
+   "MAE 2026 (test)": 0.592795604872375,
+   "max curve drop (s)": NaN,
+   "eligible for simulator": false,
+   "2026 vs Model 2 (s)": NaN
+  },
+  {
+   "model": "Gradient boosting (XGBoost)",
+   "MAE (s)": 0.577442012021834,
+   "MAE lo": 0.5211700837490751,
+   "MAE hi": 0.6418994445202256,
+   "MAE 2025 (choose degree)": 0.5636576975855235,
+   "MAE 2026 (test)": 0.5936588525351403,
+   "max curve drop (s)": 0.27580794878304005,
+   "eligible for simulator": false,
+   "2026 vs Model 2 (s)": "+0.0020 [-0.0342, +0.0332]"
+  },
+  {
+   "model": "Bayesian linear d=2",
+   "MAE (s)": 0.5351505380203666,
+   "MAE lo": 0.4768844258205989,
+   "MAE hi": 0.6057085632927643,
+   "MAE 2025 (choose degree)": 0.4871546972698762,
+   "MAE 2026 (test)": 0.5916162330209439,
+   "max curve drop (s)": 0.0,
+   "eligible for simulator": true,
+   "2026 vs Model 2 (s)": "-0.0000 [-0.0001, +0.0000]"
+  }
+ ],
+ "replay": [
+  {
+   "engine": "Constant lap per driver",
+   "Spearman vs finish": 0.5823453558044045,
+   "total-time MAE (s)": 87.02541251670324,
+   "MAE % of race": 1.658342090966928,
+   "within-race MAE (s)": 16.00284481232492
+  },
+  {
+   "engine": "Model 2 structural",
+   "Spearman vs finish": 0.5760152128573182,
+   "total-time MAE (s)": 91.46989913850986,
+   "MAE % of race": 1.7382525075985322,
+   "within-race MAE (s)": 15.800812528331065
+  },
+  {
+   "engine": "Model 1 XGBoost",
+   "Spearman vs finish": 0.5598522501984365,
+   "total-time MAE (s)": 87.9445929631069,
+   "MAE % of race": 1.675454532746718,
+   "within-race MAE (s)": 15.729618161839536
+  },
+  {
+   "engine": "Model 2, true pace (oracle)",
+   "Spearman vs finish": 0.701608570620673,
+   "total-time MAE (s)": 89.64808842293242,
+   "MAE % of race": 1.7076725243694617,
+   "within-race MAE (s)": 12.131769109968728
+  },
+  {
+   "engine": "Grid order (no simulation)",
+   "Spearman vs finish": 0.7845047484647821,
+   "total-time MAE (s)": NaN,
+   "MAE % of race": NaN,
+   "within-race MAE (s)": NaN
+  }
+ ],
+ "strategy_backtest": [
+  {
+   "index": "stop count matches top-10 mode",
+   "simulator": 0.6363636363636364,
+   "historical baseline": 0.5454545454545454
+  },
+  {
+   "index": "compounds used match",
+   "simulator": 0.696969696969697,
+   "historical baseline": 0.7272727272727273
+  },
+  {
+   "index": "compound order matches",
+   "simulator": 0.030303030303030304,
+   "historical baseline": 0.36363636363636365
+  },
+  {
+   "index": "first-stop lap error (laps)",
+   "simulator": 7.651515151515151,
+   "historical baseline": 6.628747549304904
+  }
+ ],
+ "model3": [
+  {
+   "model": "Grid (baseline)",
+   "MAE": 2.8984363482235,
+   "MAE lo": 2.6071337329788378,
+   "MAE hi": 3.2014618839461617,
+   "RMSE": 4.09858994434178,
+   "Spearman": 0.7708484497958181,
+   "within 2 places": 0.5838751625487646,
+   "dMAE vs grid": 0.0,
+   "dMAE 95% CI": "[+0.00, +0.00]",
+   "races better than grid": 0.0
+  },
+  {
+   "model": "Sim-time rank (baseline)",
+   "MAE": 2.8470638215413753,
+   "MAE lo": 2.5922803785589195,
+   "MAE hi": 3.110778695848355,
+   "RMSE": 3.715150158770257,
+   "Spearman": 0.8026011011692127,
+   "within 2 places": 0.5643693107932379,
+   "dMAE vs grid": -0.05137252668212422,
+   "dMAE 95% CI": "[-0.27, +0.15]",
+   "races better than grid": 0.5454545454545454
+  },
+  {
+   "model": "Model 0a",
+   "MAE": 2.2254388930311113,
+   "MAE lo": 2.0410348408553927,
+   "MAE hi": 2.4261315947037283,
+   "RMSE": 2.951169811911162,
+   "Spearman": 0.8120915784421977,
+   "within 2 places": 0.5617685305591678,
+   "dMAE vs grid": -0.6729974551923885,
+   "dMAE 95% CI": "[-0.85, -0.50]",
+   "races better than grid": 0.8409090909090909
+  },
+  {
+   "model": "Model 3 Ridge",
+   "MAE": 2.3123835178997725,
+   "MAE lo": 2.1032188660485884,
+   "MAE hi": 2.529706673528113,
+   "RMSE": 3.02558170331175,
+   "Spearman": 0.8076339230944495,
+   "within 2 places": 0.5448634590377113,
+   "dMAE vs grid": -0.5860528303237271,
+   "dMAE 95% CI": "[-0.78, -0.41]",
+   "races better than grid": 0.8636363636363636
+  },
+  {
+   "model": "Model 3 gradient boosting",
+   "MAE": 2.404633801083104,
+   "MAE lo": 2.2280751801929464,
+   "MAE hi": 2.592482286341079,
+   "RMSE": 3.1420083837577217,
+   "Spearman": 0.7953038834230785,
+   "within 2 places": 0.5383615084525357,
+   "dMAE vs grid": -0.4938025471403957,
+   "dMAE 95% CI": "[-0.68, -0.30]",
+   "races better than grid": 0.8181818181818182
+  }
+ ],
+ "overtaking": [
+  {
+   "model": "Gap-bin rate (baseline)",
+   "log loss": 0.190251651271335,
+   "dLogLoss 95% CI": "[+0.0000, +0.0000]",
+   "Brier": 0.052482702997059635,
+   "ROC AUC": 0.8236299245331633,
+   "PR-AUC": 0.23508827408369903,
+   "pass-count MAE per race": 11.834754473023175,
+   "pass-count corr": 0.43037266036521693
+  },
+  {
+   "model": "Logistic regression",
+   "log loss": 0.16266335376831628,
+   "dLogLoss 95% CI": "[-0.0383, -0.0184]",
+   "Brier": 0.0454399760868549,
+   "ROC AUC": 0.8942444988405366,
+   "PR-AUC": 0.45930168435226715,
+   "pass-count MAE per race": 13.284736727671346,
+   "pass-count corr": 0.493801237764666
+  },
+  {
+   "model": "Gradient boosting",
+   "log loss": 0.15331236492056977,
+   "dLogLoss 95% CI": "[-0.0479, -0.0243]",
+   "Brier": 0.042526814756437555,
+   "ROC AUC": 0.9046797417474598,
+   "PR-AUC": 0.5250475411059167,
+   "pass-count MAE per race": 12.029083692689499,
+   "pass-count corr": 0.5460455453231547
+  }
+ ],
+ "practice_signal_corr": [
+  {
+   "index": "quali gap",
+   "correlation with race pace": 0.6454113678886243
+  },
+  {
+   "index": "best FP2 lap",
+   "correlation with race pace": 0.5250164449248126
+  },
+  {
+   "index": "practice long-run pace",
+   "correlation with race pace": 0.25508331407130874
+  }
+ ],
+ "circuit_clustering_loco": [
+  {
+   "method": "Global mean (baseline)",
+   "mean std. error": 0.8397960739709294,
+   "lo": 0.7283052006512343,
+   "hi": 0.9562527962442645,
+   "diff vs global mean (95% CI)": "+0.000 [+0.000, +0.000]",
+   "overtake": 0.842,
+   "sc_vsc_rate": 0.834,
+   "dnf_rate": 0.848,
+   "pit_loss": 0.834,
+   "wear_medium": 0.842
+  },
+  {
+   "method": "K-means",
+   "mean std. error": 0.8844481966828339,
+   "lo": 0.7672733612892991,
+   "hi": 1.0067453704450342,
+   "diff vs global mean (95% CI)": "+0.045 [+0.013, +0.079]",
+   "overtake": 0.91,
+   "sc_vsc_rate": 0.93,
+   "dnf_rate": 0.856,
+   "pit_loss": 0.899,
+   "wear_medium": 0.827
+  },
+  {
+   "method": "Gaussian mixture (EM)",
+   "mean std. error": 0.8327166777741338,
+   "lo": 0.7266357152454191,
+   "hi": 0.9429962267378253,
+   "diff vs global mean (95% CI)": "-0.007 [-0.064, +0.050]",
+   "overtake": 0.879,
+   "sc_vsc_rate": 0.872,
+   "dnf_rate": 0.8,
+   "pit_loss": 0.859,
+   "wear_medium": 0.754
+  },
+  {
+   "method": "Hierarchical (Ward)",
+   "mean std. error": 0.8849554614218973,
+   "lo": 0.7725409245860749,
+   "hi": 1.0054364522472516,
+   "diff vs global mean (95% CI)": "+0.045 [+0.015, +0.073]",
+   "overtake": 0.887,
+   "sc_vsc_rate": 0.91,
+   "dnf_rate": 0.86,
+   "pit_loss": 0.893,
+   "wear_medium": 0.875
+  }
+ ],
+ "circuit_pca_loadings": [
+  {
+   "index": "pole_s",
+   "PC1": -0.14994795838179376,
+   "PC2": 0.5592668114953471,
+   "Factor 1": -0.05201758223074683,
+   "Factor 2": 0.921909038103278
+  },
+  {
+   "index": "race_laps",
+   "PC1": 0.18291418179670996,
+   "PC2": -0.5331259235612518,
+   "Factor 1": 0.10769852489965953,
+   "Factor 2": -0.8714092050457938
+  },
+  {
+   "index": "street",
+   "PC1": 0.2873932359329513,
+   "PC2": 0.020930441129832986,
+   "Factor 1": 0.5214676743238008,
+   "Factor 2": 0.1719831922345626
+  },
+  {
+   "index": "track_temp",
+   "PC1": -0.072363980111603,
+   "PC2": -0.48985536332971374,
+   "Factor 1": -0.05359027211165293,
+   "Factor 2": -0.3308479765263908
+  },
+  {
+   "index": "overtake",
+   "PC1": 0.2984586337044579,
+   "PC2": 0.31443234707927153,
+   "Factor 1": 0.24549185989068348,
+   "Factor 2": 0.01805109612161134
+  },
+  {
+   "index": "sc_vsc_rate",
+   "PC1": 0.4876495724478803,
+   "PC2": 0.1974969815064602,
+   "Factor 1": 0.5915228156666974,
+   "Factor 2": -0.015266305811291618
+  },
+  {
+   "index": "dnf_rate",
+   "PC1": 0.5678884880807756,
+   "PC2": -0.10408760919532645,
+   "Factor 1": 0.9253395083291313,
+   "Factor 2": -0.22495512831669193
+  },
+  {
+   "index": "pit_loss",
+   "PC1": 0.043498965554839356,
+   "PC2": 0.1175807444413926,
+   "Factor 1": 0.03846938535547148,
+   "Factor 2": 0.08644827021384897
+  },
+  {
+   "index": "wear_medium",
+   "PC1": -0.45272225233229346,
+   "PC2": -0.008294720771752103,
+   "Factor 1": -0.7092766210178426,
+   "Factor 2": -0.10091715230994151
+  }
+ ],
+ "safety_car_hmm": [
+  {
+   "method": "Threshold rule (baseline)",
+   "neutralised F1": 0.8137254901960784,
+   "SC F1": 0.6791277258566978,
+   "VSC F1": 0.04597701149425287,
+   "macro F1": 0.5690685127015337,
+   "accuracy": 0.943704340352385,
+   "periods detected": 0.8928571428571429,
+   "false alarms per race": 0.1,
+   "lap error vs rule (95% CI)": "+0.0000 [+0.0000, +0.0000]"
+  },
+  {
+   "method": "Gaussians, no transitions",
+   "neutralised F1": 0.851258581235698,
+   "SC F1": 0.7631578947368421,
+   "VSC F1": 0.3458646616541353,
+   "macro F1": 0.6978695850368154,
+   "accuracy": 0.9518693596905887,
+   "periods detected": 0.9642857142857143,
+   "false alarms per race": 0.3,
+   "lap error vs rule (95% CI)": "-0.0062 [-0.0189, +0.0066]"
+  },
+  {
+   "method": "HMM, Viterbi",
+   "neutralised F1": 0.8187633262260128,
+   "SC F1": 0.855072463768116,
+   "VSC F1": 0.6010362694300518,
+   "macro F1": 0.8119326999947697,
+   "accuracy": 0.9565964761495488,
+   "periods detected": 0.9821428571428571,
+   "false alarms per race": 0.15,
+   "lap error vs rule (95% CI)": "-0.0127 [-0.0282, +0.0038]"
+  },
+  {
+   "method": "HMM, posterior marginals",
+   "neutralised F1": 0.8275862068965517,
+   "SC F1": 0.8821292775665399,
+   "VSC F1": 0.5771144278606966,
+   "macro F1": 0.8133835422227622,
+   "accuracy": 0.9578856897292651,
+   "periods detected": 0.9821428571428571,
+   "false alarms per race": 0.2,
+   "lap error vs rule (95% CI)": "-0.0141 [-0.0276, +0.0002]"
+  },
+  {
+   "method": "HMM, Baum-Welch (no labels)",
+   "neutralised F1": 0.782258064516129,
+   "SC F1": 0.3948497854077253,
+   "VSC F1": 0.44106463878326996,
+   "macro F1": 0.6033134660723231,
+   "accuracy": 0.9149119037387193,
+   "periods detected": 1.0,
+   "false alarms per race": 0.25,
+   "lap error vs rule (95% CI)": "+0.0286 [+0.0072, +0.0536]"
+  }
+ ],
+ "test_races": 44,
+ "model0_best": "Ridge | base",
+ "model0_range_coverage_80": 0.8426527958387516,
+ "t3_degree": 2,
+ "t3_winner": "Polynomial d=2",
+ "simulator_degradation_model": "Polynomial d=2",
+ "model3_kept": true
+}
