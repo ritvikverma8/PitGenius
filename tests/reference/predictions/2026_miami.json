@@ -12,19 +12,19 @@
   "race_laps": 57,
   "recommended": "M-H",
   "stops": [
-   28
+   29
   ],
   "n_stops": 1,
-  "best_1stop_vs_2stop_s": -4.096165307172484,
+  "best_1stop_vs_2stop_s": -6.495243683654181,
   "pit_window": [
-   21,
+   22,
    35
   ],
   "scenario_first_stop_range": [
-   23,
-   28
+   26,
+   29
   ],
-  "share_scen_1stop": 0.9075,
+  "share_scen_1stop": 0.9775,
   "pit_loss": {
    "GREEN": 19.917812499999986,
    "SC": 14.805599999999998,
@@ -33,14 +33,26 @@
   "sc_rate": 0.5764705882352941,
   "vsc_rate": 1.0941176470588236,
   "cost_by_start": {
-   "SOFT": 68.58283730124027,
-   "MEDIUM": 65.41551244723493,
-   "HARD": 65.34631480850555
+   "SOFT": 68.93363622513178,
+   "MEDIUM": 64.53296354906466,
+   "HARD": 64.74312238699979
+  },
+  "tyre_ages": {
+   "first": {
+    "HARD": 0.17,
+    "MEDIUM": 0.23,
+    "SOFT": 1.0
+   },
+   "later": {
+    "HARD": 1.18,
+    "MEDIUM": 1.35,
+    "SOFT": 1.58
+   }
   },
   "start_penalty": {
-   "SOFT": 5.62,
+   "SOFT": 5.35,
    "MEDIUM": 0.0,
-   "HARD": 11.93
+   "HARD": 12.15
   }
  },
  "drivers": [

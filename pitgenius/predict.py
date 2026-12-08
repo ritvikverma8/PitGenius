@@ -84,7 +84,7 @@ def predict(folder, last_race=None, race_laps=None, out_dir=OUTPUTS / "upcoming"
         m2 = degradation.fit(d.cl[d.cl.race_order < r])
         start_pen = simulator.fit_start_penalty(simulator.start_rows(d, st, before=r))
     log(f"models: {version or 'fresh fit'}")
-    rec = simulator.recommend(d, st, m2, r, start_pen)
+    rec = simulator.recommend(d, st, m2, r, start_pen, ages=simulator.tyre_ages(d, r))
     position.add_sim_features(d)
 
     doc = outputs.race_doc(d, outputs._driver_table(d, m0), rec, r)

@@ -467,22 +467,22 @@
  "strategy_backtest": [
   {
    "index": "stop count matches top-10 mode",
-   "simulator": 0.6363636363636364,
+   "simulator": 0.6666666666666666,
    "historical baseline": 0.5454545454545454
   },
   {
    "index": "compounds used match",
-   "simulator": 0.6666666666666666,
+   "simulator": 0.7878787878787878,
    "historical baseline": 0.7272727272727273
   },
   {
    "index": "compound order matches",
-   "simulator": 0.36363636363636365,
+   "simulator": 0.5151515151515151,
    "historical baseline": 0.36363636363636365
   },
   {
    "index": "first-stop lap error (laps)",
-   "simulator": 8.015151515151516,
+   "simulator": 8.924242424242424,
    "historical baseline": 6.628747549304904
   }
  ],

@@ -15,14 +15,14 @@
    32
   ],
   "n_stops": 1,
-  "best_1stop_vs_2stop_s": -9.369758222819783,
+  "best_1stop_vs_2stop_s": -10.878610444120781,
   "pit_window": [
-   23,
+   25,
    35
   ],
   "scenario_first_stop_range": [
-   31,
-   31
+   32,
+   32
   ],
   "share_scen_1stop": 1.0,
   "pit_loss": {
@@ -33,14 +33,26 @@
   "sc_rate": 0.44999999999999996,
   "vsc_rate": 0.30000000000000004,
   "cost_by_start": {
-   "SOFT": 92.20663081097254,
-   "MEDIUM": 83.3601373473255,
-   "HARD": 83.09938665768712
+   "SOFT": 90.46177223721573,
+   "MEDIUM": 80.82554781298327,
+   "HARD": 81.78848405130098
+  },
+  "tyre_ages": {
+   "first": {
+    "HARD": 0.25,
+    "MEDIUM": 0.14,
+    "SOFT": 0.94
+   },
+   "later": {
+    "HARD": 0.33,
+    "MEDIUM": 0.8,
+    "SOFT": 1.08
+   }
   },
   "start_penalty": {
-   "SOFT": 6.15,
+   "SOFT": 5.69,
    "MEDIUM": 0.0,
-   "HARD": 13.81
+   "HARD": 13.51
   }
  },
  "drivers": [

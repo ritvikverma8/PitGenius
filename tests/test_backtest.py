@@ -10,6 +10,7 @@ explain the change in the change log.
 Deliberate changes so far:
   - Step 11 (2026-12-08): start-compound term in the strategy simulator. Updated the strategy_backtest
     table and the strategy block of the prediction files; every driver prediction is unchanged.
+  - Step 12 (2026-12-08): learned stint starting tyre ages in the simulator. Same parts updated.
 """
 import json
 import tempfile

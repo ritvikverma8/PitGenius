@@ -11,6 +11,9 @@ Medium-start plans usually differ by under a second. A per-compound start cost (
 is learned from earlier races' top-10 start choices with a logit choice model
 P(start = c) proportional to exp(-(simulated cost of the best c-start plan + start cost of c) / tau),
 and added to every plan by its first compound.
+
+Tyre ages (step 12): each stint starts at the mean tyre age seen at that point in earlier dry races
+(first stint vs later stints, per compound; tyre_ages), not a fixed 2 laps for the first stint.
 """
 from itertools import product
 
@@ -34,9 +37,22 @@ def model2_cost(m2_model, c, temp, max_age):
             + degradation.wear_curve(m, c, temp, max_age))
 
 
-def recommend(d, st, m2_model, r, start_penalty=None):
+def tyre_ages(d, r):
+    """Mean tyre age (laps) at the start of a stint, by compound, for the first stint and later stints,
+    from dry races before r. Most cars start on new tyres; later stints are sometimes on lightly used
+    sets (practice / qualifying scrubs), more often for softs."""
+    laps = d.laps[(d.laps.race_order < r) & d.laps.compound.isin(SLICKS) & d.laps.tyre_age.notna()
+                  & ~d.laps.race_session_key.isin(d.wet_races)]
+    g = laps.groupby(["race_session_key", "driver_number", "stint_number"]).agg(c=("compound", "first"), a=("tyre_age", "min"))
+    first = g.index.get_level_values("stint_number") == 1
+    return {"first": g[first].groupby("c").a.mean().to_dict(), "later": g[~first].groupby("c").a.mean().to_dict()}
+
+
+def recommend(d, st, m2_model, r, start_penalty=None, ages=None):
     """Recommended plan for race r, using data from earlier races only.
-    start_penalty: seconds added to every plan by its starting compound (see fit_start_penalty)."""
+    start_penalty: seconds added to every plan by its starting compound (see fit_start_penalty).
+    ages: tyre age at the start of each stint (see tyre_ages); None = the fixed assumption
+    (first stint START_AGE laps old, later stints new)."""
     races, laps, events = d.races, d.laps, d.events
     rw = races[races.race_order == r].iloc[0]
     circ, n_laps, pole_t = rw.circuit_key, int(rw.race_laps), rw.pole
@@ -60,15 +76,19 @@ def recommend(d, st, m2_model, r, start_penalty=None):
                       if p2 - p1 <= max_len[seq[1]] and n_laps - p2 <= max_len[seq[2]]]
 
     # tyre cost of every plan (seconds); the same in every scenario
-    cum = {c: np.concatenate([[0.0], np.cumsum(model2_cost(m2_model, c, temp, n_laps + START_AGE + 1) * pole_t)])
-           for c in SLICKS}
+    if ages is None:
+        ages = {"first": {c: START_AGE for c in SLICKS}, "later": {c: 0.0 for c in SLICKS}}
+    max_age = n_laps + int(np.ceil(max(max(v.values()) for v in ages.values()))) + 2
+    cum = {c: np.concatenate([[0.0], np.cumsum(model2_cost(m2_model, c, temp, max_age) * pole_t)]) for c in SLICKS}
+    grid = np.arange(max_age + 2)
+    cost_from = lambda c, a: np.interp(a, grid, cum[c])            # tyre cost of the first a laps of a set
     tyre = np.zeros(len(cands))
     stops = np.full((len(cands), 2), -1)
     for i, (seq, ps) in enumerate(cands):
         bounds = (0,) + ps + (n_laps,)
         for j, c in enumerate(seq):
-            a0 = START_AGE if j == 0 else 0
-            tyre[i] += cum[c][a0 + bounds[j + 1] - bounds[j]] - cum[c][a0]
+            a0 = ages["first" if j == 0 else "later"].get(c, 0.0)
+            tyre[i] += cost_from(c, a0 + bounds[j + 1] - bounds[j]) - cost_from(c, a0)
         stops[i, :len(ps)] = ps
 
     # SC/VSC scenarios: lap status 0 green, 1 SC, 2 VSC
@@ -114,6 +134,7 @@ def recommend(d, st, m2_model, r, start_penalty=None):
             "share_scen_1stop": float((n_stops[total.argmin(1)] == 1).mean()),
             "pit_loss": pl, "sc_rate": float(rates["SC"]), "vsc_rate": float(rates["VSC"]),
             "cost_by_start": cost_by_start,
+            "tyre_ages": {k: {c: round(float(v), 2) for c, v in a.items()} for k, a in ages.items()},
             "start_penalty": None if not start_penalty else {c: round(float(start_penalty[c]), 2) for c in SLICKS}}
 
 
@@ -155,7 +176,7 @@ def start_row(rec, top10):
     return {"race_order": rec["race_order"], "cost": rec["cost_by_start"], "share": share.to_dict()}
 
 
-def start_rows(d, st, before, m2_models=None, first=START_FIRST):
+def start_rows(d, st, before, m2_models=None, first=START_FIRST, learned_ages=True):
     """Training rows for every simulated race in [first, before), from penalty-free recommendations."""
     top10 = _top10_strategies(d)
     m2_models = m2_models or {}
@@ -164,7 +185,7 @@ def start_rows(d, st, before, m2_models=None, first=START_FIRST):
         if r >= before:
             break
         m2 = m2_models.get(r) or degradation.fit(d.cl[d.cl.race_order < r])
-        row = start_row(recommend(d, st, m2, r), top10)
+        row = start_row(recommend(d, st, m2, r, ages=tyre_ages(d, r) if learned_ages else None), top10)
         if row:
             rows.append(row)
     return rows
@@ -193,14 +214,15 @@ def _top10_strategies(d):
     return top10[~top10.race_session_key.isin(d.wet_races | d.red_races) & ~top10.strategy.str.contains(r"\?", na=True)]
 
 
-def backtest(d, st, m2_models):
+def backtest(d, st, m2_models, learned_ages=True):
     """Recommend for every simulated test race and compare with the top-10 finishers and history."""
     top10 = _top10_strategies(d)
     circ_name = d.circ_name
     rows, recs = [], {}
-    choices = start_rows(d, st, before=TEST_START)              # start-compound training rows
+    choices = start_rows(d, st, before=TEST_START, learned_ages=learned_ages)   # start-compound training rows
     for r in sim_races(d).race_order:
-        rec = recs[r] = recommend(d, st, m2_models[r], r, fit_start_penalty(choices))
+        rec = recs[r] = recommend(d, st, m2_models[r], r, fit_start_penalty(choices),
+                                  ages=tyre_ages(d, r) if learned_ages else None)
         row = start_row(rec, top10)
         if row:
             choices.append(row)                                 # usable from the next race on

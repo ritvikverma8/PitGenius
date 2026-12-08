@@ -28,7 +28,7 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | 3 Website | 9. Dashboard pages | **basic local site done** (`website/`) |
 | | 10. Deploy | not decided (local only for now) |
 | 4 Fix weaknesses | 11. Start-tyre / compound-order term | done: learned start cost per compound (logit on top-10 start choices, walk-forward); compound order 0.056 -> 0.333 (= historical baseline) |
-| | 12. Tyre-set availability | optional |
+| | 12. Tyre-set availability | done in aggregate form: learned stint starting tyre ages (first vs later stint, per compound); per-driver set tracking deferred to step 13 |
 | | 13. Multi-car simulator (overtaking model + Model 3) | not started |
 | | 14. Re-test replay vs grid | not started |
 | 5 Project A | 15-19. Live client + replay mode, live state + HMM, live strategy engine, live view, replay evaluation | not started |
@@ -50,8 +50,8 @@ the test reference were updated deliberately in step 11; everything else is stil
 | 0c DNF (logistic, recency 12) | Brier skill vs season-to-date | +0.040 | 0 |
 | 1 lap time (XGBoost shape) | MAE s | 1.673 | constant lap 1.787 |
 | 2 degradation (poly d=2, per-track terms in fit) | lap-shape MAE s | 0.535 | per-compound slope 0.836 |
-| Strategy backtest | stop count / first-stop error | 0.636 / 7.65 laps (8.02 after step 11) | historical 0.545 / 6.63 |
-| Strategy backtest | compound order matches | 0.030 (0.364 after step 11) | historical 0.364 |
+| Strategy backtest | stop count / first-stop error | 0.636 / 7.65 laps (step 11: 0.636 / 8.02; step 12: 0.667 / 8.92) | historical 0.545 / 6.63 |
+| Strategy backtest | compounds used / compound order | 0.697 / 0.030 (step 11: 0.667 / 0.364; step 12: 0.788 / 0.515) | historical 0.727 / 0.364 |
 | Replay | Spearman (structural engine) | 0.576 | grid 0.785 |
 | Overtaking (gradient boosting) | PR-AUC / ROC AUC | 0.525 / 0.905 | gap bins 0.235 / 0.824 |
 | HMM safety-car detection (Viterbi) | macro F1 | 0.812 | threshold rule 0.569 |
@@ -171,10 +171,28 @@ Notes for the next steps:
   usual start" (Soft starts are not explained by simulated cost). 47-race results: stop count 0.611,
   compounds 0.667, order 0.056 -> 0.333 (= historical), first-stop error 8.08 -> 8.03 laps. On the
   44-race reference: order 0.030 -> 0.364, compounds 0.697 -> 0.667, first-stop error 7.65 -> 8.02.
+- Step 12: race stints mostly start on new tyres (87% of first stints; Medium 92%), but the simulator
+  assumed a 2-lap-old first set and new sets afterwards. Later stints are on used sets 15-21% of the
+  time for H/M and 49% for S, median age 3 laps (practice/qualifying scrubs). `simulator.tyre_ages(d, r)`
+  gives the mean starting age per compound for first and later stints from earlier dry races
+  (71 races: first H 0.14 / M 0.17 / S 0.80; later H 1.25 / M 1.39 / S 2.01); `recommend(ages=...)`
+  uses them (fractional ages by interpolation; `ages=None` keeps the old assumption, reproduced
+  exactly). 47 races: stop count 0.611 -> 0.639, compounds 0.667 -> 0.778 (beats historical 0.694),
+  order 0.333 -> 0.472 (beats historical 0.333; better in 5 races, worse in 0), first-stop error
+  8.03 -> 9.03 laps (worse in 21 races, better in 7). The simulator already pitted ~5.7 laps later
+  than the top 10 (signed); new starting tyres lengthen the first stint to +8.1. Cause: no undercut /
+  traffic in a single-car simulator -> to address in step 13. Adopted because the tyre model is
+  more realistic and 3 of 4 checks improve. Per-driver set tracking would need FP3, qualifying and
+  sprint stints (not pulled; ~280 calls) and only helps once plans are per driver (step 13).
 - `.gitignore` had `models/`, which also matched `pitgenius/models/`: the model code was missing from
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-08**: Phase 4 step 12 done (learned tyre starting ages).
+  - Commit `6324f70` (step 11).
+  - `simulator.tyre_ages`; recommendations record `tyre_ages`; reference strategy parts updated again
+    (driver predictions unchanged). Retrained: version `r071-20261208T105847`. 27 tests pass.
 
 - **2026-12-08**: Phase 4 step 11 done (start-tyre term).
   - Commit `eec651f` (step 8).
