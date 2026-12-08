@@ -16,6 +16,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 
+from . import simulator
 from .common import decay, fit_model, ridge
 from .config import PACE_START, ROOT
 from .models import degradation, dnf, finishing, laptime, overtaking, pace, pitloss, safety_car
@@ -47,10 +48,10 @@ def finish_range(m0, d, r_next):
     return float(q10), float(q90)
 
 
-def train_final(d, m0):
+def train_final(d, m0, start_choices):
     """Fit every production model on all completed races in d, for the next race.
 
-    d and m0 come from pipeline.run_backtest (features, pace predictions, DNF attach and
+    d, m0 and start_choices come from pipeline.run_backtest (features, pace predictions, DNF attach and
     laptime.prepare already applied). Each fit is the one the walk-forward would make for race
     r_next, so predictions from saved models equal a fresh next-race prediction."""
     dr, cl = d.dr, d.cl
@@ -73,7 +74,7 @@ def train_final(d, m0):
     stops = pitloss.build_stops(d)
     return {"r_next": r_next,
             "finishing": m0a, "finishing_range": finish_range(m0, d, r_next), "pace": m0b, "dnf": m0c,
-            "degradation": m2, "pit_stops": stops[["race_order", "circuit_key", "cat", "pit_loss"]].reset_index(drop=True),
+            "degradation": m2, "start_penalty": simulator.fit_start_penalty(start_choices), "pit_stops": stops[["race_order", "circuit_key", "cat", "pit_loss"]].reset_index(drop=True),
             "laptime": m1, "overtaking": ov,
             "safety_car_hmm": {"pi": pi, "A": A, "means": means, "variances": variances},
             "features": {"finishing": finishing.FEATURES, "pace": pace.FEATURES, "dnf": dnf.FEATURES,

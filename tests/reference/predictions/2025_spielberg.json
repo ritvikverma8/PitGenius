@@ -10,13 +10,13 @@
   "race_order": 35,
   "circuit_key": 19,
   "race_laps": 70,
-  "recommended": "H-M-M",
+  "recommended": "M-M-H",
   "stops": [
    22,
    46
   ],
   "n_stops": 2,
-  "best_1stop_vs_2stop_s": 4.829944928692754,
+  "best_1stop_vs_2stop_s": 4.6272807247957815,
   "pit_window": [
    14,
    30
@@ -32,7 +32,17 @@
    "VSC": 18.703000000000003
   },
   "sc_rate": 0.4632352941176471,
-  "vsc_rate": 0.5588235294117647
+  "vsc_rate": 0.5588235294117647,
+  "cost_by_start": {
+   "SOFT": 101.111515031529,
+   "MEDIUM": 99.21431945190496,
+   "HARD": 99.01165524800717
+  },
+  "start_penalty": {
+   "SOFT": 4.6,
+   "MEDIUM": 0.0,
+   "HARD": 11.99
+  }
  },
  "drivers": [
   {

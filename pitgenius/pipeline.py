@@ -47,7 +47,7 @@ def run_backtest(write=True, out_dir=OUTPUTS, log=print, last_race=None):
          f"Model 2 lap shape: {t3_table.loc['Polynomial d=2', 'MAE (s)']:.3f} s")
 
     replay_table = simulator.replay(d, st, lap_preds)
-    bt, bt_summary, recs = simulator.backtest(d, st, m2_models)
+    bt, bt_summary, recs, start_choices = simulator.backtest(d, st, m2_models)
     step(f"strategy: stop count {bt_summary.loc['stop count matches top-10 mode', 'simulator']:.3f}, "
          f"first-stop error {bt_summary.loc['first-stop lap error (laps)', 'simulator']:.2f} laps; "
          f"replay Spearman {replay_table.loc['Model 2 structural', 'Spearman vs finish']:.3f}")
@@ -74,4 +74,4 @@ def run_backtest(write=True, out_dir=OUTPUTS, log=print, last_race=None):
         outputs.write_predictions(d, m0, recs, out_dir)
         outputs.write_summary(tables, extra, out_dir)
         step(f"wrote {out_dir / 'predictions'} and {out_dir / 'results_summary.json'}")
-    return {"tables": tables, "extra": extra, "recs": recs, "m0": m0, "data": d}
+    return {"tables": tables, "extra": extra, "recs": recs, "m0": m0, "data": d, "start_choices": start_choices}

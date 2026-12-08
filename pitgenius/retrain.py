@@ -29,7 +29,7 @@ def retrain(write=True, last_race=None, force=False, models_dir=registry.MODELS_
 
     version = None
     if passed or force:
-        models = registry.train_final(d, result["m0"])
+        models = registry.train_final(d, result["m0"], result["start_choices"])
         gate = {"passed": passed, "failures": fails, "forced": bool(force and not passed)}
         version = registry.save(models, d, metrics, gate, models_dir)
         log(f"saved models {version} -> {models_dir / version} (predicts race_order {models['r_next']})")

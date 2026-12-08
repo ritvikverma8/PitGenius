@@ -472,17 +472,17 @@
   },
   {
    "index": "compounds used match",
-   "simulator": 0.696969696969697,
+   "simulator": 0.6666666666666666,
    "historical baseline": 0.7272727272727273
   },
   {
    "index": "compound order matches",
-   "simulator": 0.030303030303030304,
+   "simulator": 0.36363636363636365,
    "historical baseline": 0.36363636363636365
   },
   {
    "index": "first-stop lap error (laps)",
-   "simulator": 7.651515151515151,
+   "simulator": 8.015151515151516,
    "historical baseline": 6.628747549304904
   }
  ],

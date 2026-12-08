@@ -26,6 +26,8 @@ METRICS = {
     "shape_mae_baseline": ("t3_degradation", "Per-compound slope (baseline)", "MAE (s)"),
     "strategy_stop_count": ("strategy_backtest", "stop count matches top-10 mode", "simulator"),
     "strategy_stop_count_baseline": ("strategy_backtest", "stop count matches top-10 mode", "historical baseline"),
+    "strategy_order": ("strategy_backtest", "compound order matches", "simulator"),
+    "strategy_order_baseline": ("strategy_backtest", "compound order matches", "historical baseline"),
     "strategy_first_stop_error": ("strategy_backtest", "first-stop lap error (laps)", "simulator"),
     "replay_spearman": ("replay", "Model 2 structural", "Spearman vs finish"),
     "replay_spearman_grid": ("replay", "Grid order (no simulation)", "Spearman vs finish"),

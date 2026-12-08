@@ -4,16 +4,27 @@ Candidates: every 1-stop and 2-stop plan with at least two dry compounds, stints
 no longer than the 95th-percentile stint length per compound in earlier races. Each plan is costed in
 400 sampled safety-car / VSC scenarios: compound offsets + wear (Model 2) + each stop's pit loss
 (Model 4) for that lap's condition. Base pace and fuel are equal for every plan, so they cancel.
+
+Start-compound term (step 11): each car is simulated alone in clean air, so the simulator cannot see
+what starting on a harder tyre costs at the start and in traffic, and the best Hard-start and
+Medium-start plans usually differ by under a second. A per-compound start cost (seconds, Medium = 0)
+is learned from earlier races' top-10 start choices with a logit choice model
+P(start = c) proportional to exp(-(simulated cost of the best c-start plan + start cost of c) / tau),
+and added to every plan by its first compound.
 """
 from itertools import product
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import minimize
 
 from .config import COMP_LETTER, SEED, SLICKS, TEST_START
 from .models import degradation, pitloss
 
 N_SCEN, MIN_STINT, START_AGE, WINDOW_TOL = 400, 6, 2, 3.0
+START_FIRST = 8          # earliest race whose start choices train the start-compound term
+START_L2 = 0.01          # weak pull of the start costs towards 0 (per 10 s), for the first races
+LETTER_COMP = {v: k for k, v in COMP_LETTER.items()}
 
 
 def model2_cost(m2_model, c, temp, max_age):
@@ -23,8 +34,9 @@ def model2_cost(m2_model, c, temp, max_age):
             + degradation.wear_curve(m, c, temp, max_age))
 
 
-def recommend(d, st, m2_model, r):
-    """Recommended plan for race r, using data from earlier races only."""
+def recommend(d, st, m2_model, r, start_penalty=None):
+    """Recommended plan for race r, using data from earlier races only.
+    start_penalty: seconds added to every plan by its starting compound (see fit_start_penalty)."""
     races, laps, events = d.races, d.laps, d.events
     rw = races[races.race_order == r].iloc[0]
     circ, n_laps, pole_t = rw.circuit_key, int(rw.race_laps), rw.pole
@@ -81,7 +93,10 @@ def recommend(d, st, m2_model, r):
         has = stops[:, j] >= 0
         pit[:, has] += loss_by_lap[:, stops[has, j]]
 
-    total = tyre[None, :] + pit
+    start = np.array([seq[0] for seq, _ in cands])
+    cost_by_start = {c: float((tyre + pit.mean(0))[start == c].min()) for c in SLICKS if (start == c).any()}
+    pen = np.array([(start_penalty or {}).get(c, 0.0) for c in start])
+    total = tyre[None, :] + pit + pen[None, :]
     expected = total.mean(0)
     best = int(np.argmin(expected))
     n_stops = (stops >= 0).sum(1)
@@ -97,14 +112,69 @@ def recommend(d, st, m2_model, r):
             "pit_window": [int(stops[window_ok, 0].min()), int(stops[window_ok, 0].max())],
             "scenario_first_stop_range": [int(first_per_scen[i0]), int(first_per_scen[i0 + k - 1])],
             "share_scen_1stop": float((n_stops[total.argmin(1)] == 1).mean()),
-            "pit_loss": pl, "sc_rate": float(rates["SC"]), "vsc_rate": float(rates["VSC"])}
+            "pit_loss": pl, "sc_rate": float(rates["SC"]), "vsc_rate": float(rates["VSC"]),
+            "cost_by_start": cost_by_start,
+            "start_penalty": None if not start_penalty else {c: round(float(start_penalty[c]), 2) for c in SLICKS}}
 
 
-def sim_races(d):
-    """Test races the simulator runs on: dry, no red flag, complete lap data."""
+def fit_start_penalty(rows):
+    """Start-compound costs (s, Medium = 0) from earlier races' start choices; None without data.
+    rows: [{"race_order", "cost": {compound: best simulated cost of a plan starting on it},
+            "share": {compound: share of the top 10 starting on it}}]"""
+    if not rows:
+        return None
+    big = 1e6                                                  # compound with no feasible plan
+    cost = np.array([[r["cost"].get(c, big) for c in SLICKS] for r in rows], float)
+    share = np.array([[r["share"].get(c, 0.0) for c in SLICKS] for r in rows], float)
+    cost -= cost.min(1, keepdims=True)
+    i_med = SLICKS.index("MEDIUM")
+    others = [i for i in range(len(SLICKS)) if i != i_med]
+
+    def nll(x):
+        pen = np.zeros(len(SLICKS))
+        pen[others] = x[:-1]
+        u = -(cost + pen) / np.exp(x[-1])
+        u -= u.max(1, keepdims=True)
+        lp = u - np.log(np.exp(u).sum(1, keepdims=True))
+        return -(share * lp).sum() / len(rows) + START_L2 * (x[:-1] ** 2).sum() / 100
+
+    x = minimize(nll, np.r_[np.zeros(len(others)), np.log(3.0)], method="Nelder-Mead",
+                 options={"maxiter": 4000, "xatol": 1e-4, "fatol": 1e-9}).x
+    pen = {c: 0.0 for c in SLICKS}
+    for i, v in zip(others, x[:-1]):
+        pen[SLICKS[i]] = float(v)
+    return pen | {"tau": float(np.exp(x[-1])), "races": len(rows)}
+
+
+def start_row(rec, top10):
+    """Training row for fit_start_penalty from a recommendation and that race's top-10 strategies."""
+    a = top10[top10.race_order == rec["race_order"]]
+    if a.empty:
+        return None
+    share = a.strategy.str[0].map(LETTER_COMP).value_counts(normalize=True)
+    return {"race_order": rec["race_order"], "cost": rec["cost_by_start"], "share": share.to_dict()}
+
+
+def start_rows(d, st, before, m2_models=None, first=START_FIRST):
+    """Training rows for every simulated race in [first, before), from penalty-free recommendations."""
+    top10 = _top10_strategies(d)
+    m2_models = m2_models or {}
+    rows = []
+    for r in sim_races(d, first).race_order:
+        if r >= before:
+            break
+        m2 = m2_models.get(r) or degradation.fit(d.cl[d.cl.race_order < r])
+        row = start_row(recommend(d, st, m2, r), top10)
+        if row:
+            rows.append(row)
+    return rows
+
+
+def sim_races(d, first=TEST_START):
+    """Races the simulator runs on (from `first`): dry, no red flag, complete lap data."""
     r = d.races
     incomplete = d.laps.loc[d.laps.race_laps_incomplete, "race_session_key"]
-    return r[(r.race_order >= TEST_START) & ~r.race_session_key.isin(d.wet_races | d.red_races)
+    return r[(r.race_order >= first) & ~r.race_session_key.isin(d.wet_races | d.red_races)
              & ~r.race_session_key.isin(incomplete)]
 
 
@@ -128,8 +198,12 @@ def backtest(d, st, m2_models):
     top10 = _top10_strategies(d)
     circ_name = d.circ_name
     rows, recs = [], {}
+    choices = start_rows(d, st, before=TEST_START)              # start-compound training rows
     for r in sim_races(d).race_order:
-        rec = recs[r] = recommend(d, st, m2_models[r], r)
+        rec = recs[r] = recommend(d, st, m2_models[r], r, fit_start_penalty(choices))
+        row = start_row(rec, top10)
+        if row:
+            choices.append(row)                                 # usable from the next race on
         actual = top10[top10.race_order == r]
         if actual.empty:
             continue
@@ -154,7 +228,7 @@ def backtest(d, st, m2_models):
                             for who, k in [("simulator", "model"), ("historical baseline", "hist")]},
                            index=["stop count matches top-10 mode", "compounds used match", "compound order matches",
                                   "first-stop lap error (laps)"])
-    return bt, summary, recs
+    return bt, summary, recs, choices
 
 
 def replay(d, st, lap_preds):

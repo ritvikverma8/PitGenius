@@ -39,7 +39,7 @@ def _saved_models(r, version, models_dir, log):
 
 
 def _predict_saved(d, models, r):
-    """Model 0a (+ range), 0b and 0c for race r from saved models. Returns (m0, m2, stops)."""
+    """Model 0a (+ range), 0b and 0c for race r from saved models. Returns (m0, m2, stops, start costs)."""
     dr = d.dr
     idx = dr.index[dr.race_order == r]
     dr["pace_pred"] = np.nan
@@ -55,7 +55,7 @@ def _predict_saved(d, models, r):
     m0["range_lo"] = np.clip(np.round(m0.pred_finish + q10), 1, n)
     m0["range_hi"] = np.clip(np.round(m0.pred_finish + q90), 1, n)
     m0["pred_rank"] = m0.pred_finish.rank(method="first")
-    return m0, models["degradation"], models["pit_stops"]
+    return m0, models["degradation"], models["pit_stops"], models.get("start_penalty")
 
 
 def predict(folder, last_race=None, race_laps=None, out_dir=OUTPUTS / "upcoming", write=True, log=print,
@@ -74,7 +74,7 @@ def predict(folder, last_race=None, race_laps=None, out_dir=OUTPUTS / "upcoming"
     dataset.add_features(d)
     models, version = _saved_models(r, model_version, models_dir, log)
     if models is not None:
-        m0, m2, st = _predict_saved(d, models, r)
+        m0, m2, st, start_pen = _predict_saved(d, models, r)
     else:
         m0, _ = finishing.walk_forward(d)
         pace.add_predictions(d)
@@ -82,8 +82,9 @@ def predict(folder, last_race=None, race_laps=None, out_dir=OUTPUTS / "upcoming"
         dnf.attach(d, dn)
         st = pitloss.build_stops(d)
         m2 = degradation.fit(d.cl[d.cl.race_order < r])
+        start_pen = simulator.fit_start_penalty(simulator.start_rows(d, st, before=r))
     log(f"models: {version or 'fresh fit'}")
-    rec = simulator.recommend(d, st, m2, r)
+    rec = simulator.recommend(d, st, m2, r, start_pen)
     position.add_sim_features(d)
 
     doc = outputs.race_doc(d, outputs._driver_table(d, m0), rec, r)

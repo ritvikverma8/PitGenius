@@ -342,7 +342,9 @@
         so nothing from the future leaks in. Uncertainty is measured by resampling whole races (bootstrap).</p>
         <p><strong>Honest limits.</strong> The strategy simulator runs each car alone in clean air, so it compares strategies well but
         does not predict the finishing order (that is the finishing-position model's job). There is no ground-truth optimal strategy:
-        recommendations are compared with what teams actually did.</p>
+        recommendations are compared with what teams actually did. Because it cannot see the start or traffic, it also adds a
+        learned cost for the starting tyre (from which tyres the top 10 started on in earlier races): without it, it started
+        most races on Hards, while teams almost always start on Mediums.</p>
       </div>
       <section class="section"><div class="section-head"><h2>The models and how they scored</h2></div>
       <div class="model-grid">
@@ -356,7 +358,7 @@
           `MAE ${fmt(lap["MAE (s)"])} s`, `constant lap: ${fmt(lapB["MAE (s)"])} s`, "works", "good")}
         ${card("Tyre degradation", "Separates tyre wear from fuel burn, per compound.", "Three-stage fixed-effects polynomial (degree 2)",
           `${fmt(deg["MAE (s)"], 3)} s`, `naive slope: ${fmt(degB["MAE (s)"], 3)} s`, "works", "good")}
-        ${card("Pit strategy", "Tests every 1- and 2-stop plan over 400 safety-car scenarios.", "Monte Carlo simulation",
+        ${card("Pit strategy", "Tests every 1- and 2-stop plan over 400 safety-car scenarios, plus a learned starting-tyre cost.", "Monte Carlo simulation",
           `stop count ${pct(stops.simulator)}`, `historical: ${pct(stops["historical baseline"])}; first stop ±${fmt(first.simulator, 1)} laps`, "mixed", "mixed")}
         ${card("Race replay", "Rebuilds real races with real strategies to test the simulator.", "Simulator",
           `order match ${fmt(rep["Spearman vs finish"])}`, `grid: ${fmt(repB["Spearman vs finish"])}`, "not an order predictor", "mixed")}

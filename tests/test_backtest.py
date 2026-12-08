@@ -6,6 +6,10 @@ Run from the project folder (about 1 minute):
 The reference outputs in tests/reference/ were produced by the coursework notebook. If a deliberate
 model change moves these numbers, update the expected values here and in PROJECT_CONTEXT.md, and
 explain the change in the change log.
+
+Deliberate changes so far:
+  - Step 11 (2026-12-08): start-compound term in the strategy simulator. Updated the strategy_backtest
+    table and the strategy block of the prediction files; every driver prediction is unchanged.
 """
 import json
 import tempfile

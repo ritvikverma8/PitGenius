@@ -27,7 +27,7 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 8. Scheduled automation on race weekends | done: `auto` command + website "Next race" page; Task Scheduler script written, **not registered yet** (user to decide); first live run possible at the 2027 season opener |
 | 3 Website | 9. Dashboard pages | **basic local site done** (`website/`) |
 | | 10. Deploy | not decided (local only for now) |
-| 4 Fix weaknesses | 11. Start-tyre / compound-order term | not started |
+| 4 Fix weaknesses | 11. Start-tyre / compound-order term | done: learned start cost per compound (logit on top-10 start choices, walk-forward); compound order 0.056 -> 0.333 (= historical baseline) |
 | | 12. Tyre-set availability | optional |
 | | 13. Multi-car simulator (overtaking model + Model 3) | not started |
 | | 14. Re-test replay vs grid | not started |
@@ -39,7 +39,8 @@ agreed realistic scope was the local website first, then Phase 1.
 
 ## 3. Reference numbers (reproduced exactly by the package; checked by `tests/test_backtest.py`)
 
-Walk-forward, 44 test races (race_order >= 25, 2025 Melbourne onward), seed 42.
+Walk-forward, 44 test races (race_order >= 25, 2025 Melbourne onward), seed 42. The strategy rows of
+the test reference were updated deliberately in step 11; everything else is still the notebook's output.
 
 | Model | Metric | Value | Baseline |
 |---|---|---|---|
@@ -49,7 +50,8 @@ Walk-forward, 44 test races (race_order >= 25, 2025 Melbourne onward), seed 42.
 | 0c DNF (logistic, recency 12) | Brier skill vs season-to-date | +0.040 | 0 |
 | 1 lap time (XGBoost shape) | MAE s | 1.673 | constant lap 1.787 |
 | 2 degradation (poly d=2, per-track terms in fit) | lap-shape MAE s | 0.535 | per-compound slope 0.836 |
-| Strategy backtest | stop count / first-stop error | 0.636 / 7.65 laps | historical 0.545 / 6.63 |
+| Strategy backtest | stop count / first-stop error | 0.636 / 7.65 laps (8.02 after step 11) | historical 0.545 / 6.63 |
+| Strategy backtest | compound order matches | 0.030 (0.364 after step 11) | historical 0.364 |
 | Replay | Spearman (structural engine) | 0.576 | grid 0.785 |
 | Overtaking (gradient boosting) | PR-AUC / ROC AUC | 0.525 / 0.905 | gap bins 0.235 / 0.824 |
 | HMM safety-car detection (Viterbi) | macro F1 | 0.812 | threshold rule 0.569 |
@@ -156,10 +158,29 @@ Notes for the next steps:
 - Puller default seasons are now 2024..current year (was fixed 2024-2026).
 - Checked end to end with a fake 2027 race (copy of Abu Dhabi with an unused session key): saved
   models used, prediction written, website rebuilt; the fake files were deleted afterwards.
+- Step 11: the simulator ran every car alone in clean air and the best Hard-start and Medium-start plans
+  were usually < 0.6 s apart, so it recommended H-M in most races while the top 10 start on Mediums.
+  `simulator.fit_start_penalty` learns a start cost per compound (Medium = 0) by maximum likelihood:
+  P(start c) proportional to exp(-(best simulated cost of a c-start plan + cost_c) / tau), trained on the top-10
+  start shares of every earlier simulated race from race_order 8 (`START_FIRST`; pre-test races are
+  computed without penalty), weak L2 towards 0. Added to every plan by its first compound. On 71 races:
+  Soft +3.7 s, Hard +10.9 s, tau 5.9 s (stable from the first test race: Hard 12-14 s). Each
+  recommendation's JSON now has `cost_by_start` and `start_penalty`. Saved versions store
+  `start_penalty`; the fresh `predict` path recomputes it (about 25 s more). Recency weighting
+  (half-life 12/24) made no difference. Start compound alone: 25% -> 75% match, equal to "always the
+  usual start" (Soft starts are not explained by simulated cost). 47-race results: stop count 0.611,
+  compounds 0.667, order 0.056 -> 0.333 (= historical), first-stop error 8.08 -> 8.03 laps. On the
+  44-race reference: order 0.030 -> 0.364, compounds 0.697 -> 0.667, first-stop error 7.65 -> 8.02.
 - `.gitignore` had `models/`, which also matched `pitgenius/models/`: the model code was missing from
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-08**: Phase 4 step 11 done (start-tyre term).
+  - Commit `eec651f` (step 8).
+  - Start-compound cost in the simulator; reference strategy rows/files updated (driver predictions
+    unchanged); `strategy_order` added to the metric history; Method page mentions it.
+  - Retrained: version `r071-20261208T100103` (gate passed). Full suite 27 tests pass.
 
 - **2026-12-08**: Phase 2 step 8 done (race-weekend automation).
   - Commit `8463e14` (step 7 + the model code missing from earlier commits).

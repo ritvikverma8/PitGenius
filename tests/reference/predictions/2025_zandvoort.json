@@ -18,7 +18,7 @@
   "best_1stop_vs_2stop_s": -13.042258149221283,
   "pit_window": [
    26,
-   44
+   35
   ],
   "scenario_first_stop_range": [
    35,
@@ -31,7 +31,17 @@
    "VSC": 18.607500000000016
   },
   "sc_rate": 0.47368421052631576,
-  "vsc_rate": 0.3157894736842105
+  "vsc_rate": 0.3157894736842105,
+  "cost_by_start": {
+   "SOFT": 62.7181266855407,
+   "MEDIUM": 55.02680029774699,
+   "HARD": 55.17850468421973
+  },
+  "start_penalty": {
+   "SOFT": 4.88,
+   "MEDIUM": 0.0,
+   "HARD": 12.18
+  }
  },
  "drivers": [
   {

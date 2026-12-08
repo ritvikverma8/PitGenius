@@ -15,10 +15,10 @@
    34
   ],
   "n_stops": 1,
-  "best_1stop_vs_2stop_s": -6.217845967539688,
+  "best_1stop_vs_2stop_s": -6.3717834180880715,
   "pit_window": [
    27,
-   42
+   34
   ],
   "scenario_first_stop_range": [
    34,
@@ -31,7 +31,17 @@
    "VSC": 18.607500000000016
   },
   "sc_rate": 0.4864864864864865,
-  "vsc_rate": 0.32432432432432434
+  "vsc_rate": 0.32432432432432434,
+  "cost_by_start": {
+   "SOFT": 71.65753022679556,
+   "MEDIUM": 64.46152363189724,
+   "HARD": 64.74950723810201
+  },
+  "start_penalty": {
+   "SOFT": 4.95,
+   "MEDIUM": 0.0,
+   "HARD": 12.29
+  }
  },
  "drivers": [
   {
