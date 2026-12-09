@@ -8,6 +8,7 @@
     python -m pitgenius pull-upcoming              after qualifying: next race weekend -> data/openf1/upcoming/
     python -m pitgenius predict <folder>           predict that race -> outputs/upcoming/
     python -m pitgenius auto [--dry-run]           race-weekend automation: does whatever is due (run hourly)
+    python -m pitgenius replay <race> [--speed 60] replay a stored race as a lap-by-lap feed (ticker)
 
 Options after `pull` or `clean` are passed straight to those steps (use `pull --help` to list them).
 """
@@ -52,6 +53,9 @@ def main(argv=None):
     pr.add_argument("--fresh", action="store_true", help="fit the models now instead of using the saved version")
     au = sub.add_parser("auto", help="race-weekend automation (run hourly): after a race retrain, after qualifying predict")
     au.add_argument("--dry-run", action="store_true", help="only print what is due")
+    rp = sub.add_parser("replay", help="replay a stored race as a time-ordered feed and print a ticker")
+    rp.add_argument("race", help="race_order or a name like 2026_yas-marina-circuit")
+    rp.add_argument("--speed", type=float, default=None, help="race seconds per wall second (default: no waiting)")
     args = parser.parse_args(argv)
     if args.command == "store":
         from . import store
@@ -67,6 +71,11 @@ def main(argv=None):
     elif args.command == "auto":
         from .automation import auto
         auto(dry_run=args.dry_run)
+    elif args.command == "replay":
+        from . import dataset
+        from .live.feed import ReplayFeed, find_race, ticker
+        d = dataset.load()
+        ticker(ReplayFeed(d, find_race(d, args.race), speed=args.speed))
     elif args.command == "pull-upcoming":
         from .ingest import upcoming
         upcoming.pull(year=args.year, meeting_key=args.meeting)

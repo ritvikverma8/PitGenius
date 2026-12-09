@@ -31,7 +31,8 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 12. Tyre-set availability | done in aggregate form: learned stint starting tyre ages (first vs later stint, per compound); per-driver set tracking deferred to step 13 |
 | | 13. Multi-car simulator (overtaking model + Model 3) | done: `racesim.py`; multi-car replay beats the grid (0.848 vs 0.809); as a pre-race forecast it adds nothing to Model 0a, so Model 3 is not needed; undercut explains only ~2 of the ~8 laps of late first-stop bias |
 | | 14. Re-test replay vs grid | done within step 13: multi-car replay Spearman 0.848 vs grid 0.809 (47 races; 95% CI of the difference above 0) |
-| 5 Project A | 15-19. Live client + replay mode, live state + HMM, live strategy engine, live view, replay evaluation | not started; **replay only** (user will not buy the OpenF1 paid tier, 2026-12-09) |
+| 5 Project A (**replay only**: no OpenF1 paid tier, decided 2026-12-09) | 15. Replay feed | done: `pitgenius/live/feed.py`, `python -m pitgenius replay <race>` |
+| | 16-19. Live state + HMM, live strategy engine, live view, replay evaluation | not started |
 | | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | planned, later (added 2026-12-09) |
 | 6 Polish | 21. Model cards, README, write-up | not started |
 
@@ -219,6 +220,17 @@ Notes for the next steps:
   30 min after a session on the free tier, so Project A is built as a replay system on stored races
   (same interface a live feed would use, so a live source could be added later). F1's own live-timing
   stream (used by FastF1) is free but unofficial with unclear terms: not used unless the user decides so.
+- Step 15: `live/feed.py`. `Feed` interface (iterate `Message(t, kind, data)` in time order, `info`);
+  `ReplayFeed(d, race_order, speed=None)` builds every message from stored tables with the time it
+  would have been known: `race_start` (grid), `lap` (at the line crossing ending the lap = next lap's
+  start, else start + duration), `pit` (in-lap end + lane time; `tyre_change` false for drive-throughs),
+  `race_control` (SC/VSC/RED deployed/ending from events), `retirement` (one typical lap after the
+  car's last lap), `result` (last; evaluation only). In-laps are relabelled with the tyre actually on
+  the car (OpenF1 sometimes labels the in-lap with the next stint, which would reveal the new tyre a
+  lap early). `find_race` accepts a race_order or a name like `2026_yas-marina-circuit`; `ticker()`
+  prints a readable feed. All 71 races build (3.4 s total); 207 of 79,792 laps have no time and are
+  skipped. `tests/test_feed.py` (7 tests: order, completeness, no early tyre info, pits after
+  in-laps, Montreal 2025 drive-throughs vs the four real late stops, retirements = results).
 - Step 20 (RL policy) design notes: state = lap, position, gaps ahead/behind, compound, tyre age, stops
   made, SC/VSC status, laps left; actions = stay out / pit for S, M, H; reward = finishing position
   (penalty if the two-compound rule is not met); one learning car, others on the recommended plans;
@@ -229,6 +241,10 @@ Notes for the next steps:
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-09**: Phase 5 step 15 done (replay feed).
+  - Commit `9acc1c2` (steps 13-14 and the plan update).
+  - `pitgenius/live/feed.py`, `replay` command, `tests/test_feed.py`.
 
 - **2026-12-09**: Plan: no OpenF1 paid tier, Phase 5 as replay; RL pit-stop policy added as step 20
   (to be done later); polish renumbered to step 21.
