@@ -34,7 +34,8 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | 5 Project A (**replay only**: no OpenF1 paid tier, decided 2026-12-09) | 15. Replay feed | done: `pitgenius/live/feed.py`, `python -m pitgenius replay <race>` |
 | | 16. Live race state + online HMM | done: `pitgenius/live/state.py`; online SC/VSC macro F1 0.688 (0.724 with one lap of hindsight; offline Viterbi 0.815); `replay <race> --screen N` |
 | | 17. Live strategy engine (search in the multi-car simulator) | done: `pitgenius/live/engine.py`, `replay <race> --driver VER`; ~0.6 s per call; quality of the calls is measured in step 19 |
-| | 18-19. Live view, replay evaluation | not started |
+| | 18. Live view | done: `pitgenius/live/export.py` (`replay <race> --export`), website Replay page (`#/replay/<race>[/<lap>]`) |
+| | 19. Replay evaluation | not started |
 | | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | planned, later (added 2026-12-09) |
 | 6 Polish | 21. Model cards, README, write-up | not started |
 
@@ -116,7 +117,7 @@ the test reference were updated deliberately in step 11; everything else is stil
 | `metrics/history.jsonl` | metric history (in git) |
 | `models/` | saved model versions + `registry.json` (not in git) |
 | `pitgenius/automation.py`, `scripts/schedule_windows.ps1` | race-weekend automation; hourly Task Scheduler registration |
-| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py`, `test_automation.py`, `test_racesim.py`, `test_feed.py`, `test_state.py`, `test_engine.py` + `reference/` (the notebook's outputs) |
+| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py`, `test_automation.py`, `test_racesim.py`, `test_feed.py`, `test_state.py`, `test_engine.py`, `test_export.py` + `reference/` (the notebook's outputs) |
 | `website/` | static site; reads `website/data/site_data.js` built from `outputs/` |
 | `coursework/` | notebook-era material: report PDF, guide, graphs, old scripts, legacy FastF1 data, stale outputs |
 | `PitGenius_Models_0_3.ipynb` | coursework notebook (still at the root; it has the algorithm comparisons; no longer needed for outputs) |
@@ -274,6 +275,22 @@ Notes for the next steps:
   stop ~8 laps earlier than the plan, step 13), no rival reaction, no red-flag tyre change, no call on
   wet tyres. `tests/test_engine.py` (9 tests). RaceState now also keeps per-lap tyres, stop in-laps and
   the lap the current race status began.
+- Step 18: live view as a replay page on the static site (no server needed, works from file://).
+  `python -m pitgenius replay <race> --export [--drivers VER,NOR | all | none]` writes
+  `outputs/replays/<year>_<circuit>.json` (same ids as the race pages): one timing screen per lap
+  (taken when every running car has completed the lap, or just before the leader completes the next
+  one, so lapped cars do not hold it up), the status history (official, estimated, confirmed), and
+  for the chosen drivers (default: top 3 on the grid) the engine's call each lap (top 6 options) and
+  the team's real stops. ~100-140 s per race with 3-4 drivers (engine calls), ~3 s without; ~270 KB.
+  `website/build_data.py` writes one `website/data/replays/<id>.js` per replay (loaded by a script
+  tag only when the page opens) and an index in `site_data.js`. Page: play/pause, lap slider, speed
+  (1/2/4 laps per second), official vs estimated status badges with the HMM probabilities, a status
+  strip for the whole race, the running order (gap, interval, tyre and age, stops, compounds used,
+  PIT/OUT), and the engine panel (call, plan, box-now vs stay-out, options, and a chart of expected
+  position by lap with the engine's box calls and the team's real stops). Race pages link to their
+  replay. Exported now: Imola 2025, Montreal 2025, Abu Dhabi 2026. Checked in headless Chrome.
+  `tests/test_export.py` (5 tests: one screen per lap, complete screens, lead-lap gaps known when shown,
+  final order = winner, Montreal late SC).
 - Step 20 (RL policy) design notes: state = lap, position, gaps ahead/behind, compound, tyre age, stops
   made, SC/VSC status, laps left; actions = stay out / pit for S, M, H; reward = finishing position
   (penalty if the two-compound rule is not met); one learning car, others on the recommended plans;
@@ -284,6 +301,11 @@ Notes for the next steps:
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-09**: Phase 5 step 18 done (live view: replay page).
+  - Commit `5673c1d` (step 17).
+  - `pitgenius/live/export.py`, `replay --export/--drivers`, `website/build_data.py` replays,
+    Replay page and nav link in `website/app.js`/`index.html`/`style.css`, `tests/test_export.py`.
 
 - **2026-12-09**: Phase 5 step 17 done (live strategy engine).
   - Commit `4169133` (step 16).

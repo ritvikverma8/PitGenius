@@ -10,6 +10,7 @@ From the project folder:
 
 ```
 python -m pitgenius backtest                                     # regenerate outputs/ (about 1 minute)
+python -m pitgenius replay 2025_montreal --export                # optional: a lap-by-lap replay (about 2 minutes)
 python website/build_data.py                                     # refresh the site's data from outputs/
 python -m http.server 8000 --directory website --bind 127.0.0.1  # then open http://127.0.0.1:8000
 ```
@@ -24,7 +25,8 @@ script (`data/site_data.js`), not fetched.
 | `build_data.py` | Reads `outputs/predictions/*.json`, `outputs/results_summary.json` and `data/clean/races.csv`, computes per-race accuracy (model vs grid), writes `data/site_data.js` |
 | `index.html` | Page shell: header, footer, script tags |
 | `style.css` | Styles; light and dark mode follow the system setting |
-| `app.js` | Hash routing (`#/`, `#/races`, `#/race/<id>`, `#/method`) and all rendering |
+| `app.js` | Hash routing (`#/`, `#/races`, `#/race/<id>`, `#/replay`, `#/replay/<id>[/<lap>]`, `#/method`, `#/next`) and all rendering |
+| `data/replays/<id>.js` | One per exported replay (`python -m pitgenius replay <race> --export`), loaded when its Replay page opens |
 
 ## Known limits
 

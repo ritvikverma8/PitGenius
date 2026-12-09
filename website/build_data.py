@@ -4,7 +4,9 @@ Reads   outputs/predictions/*.json   (one file per test race, written by the bac
         outputs/results_summary.json (all results tables)
         outputs/upcoming/*.json      (next-race prediction, shown if that race has not been run yet)
         data/clean/races.csv         (race dates and countries)
+        outputs/replays/*.json       (lap-by-lap replays with strategy-engine calls: python -m pitgenius replay <race> --export)
 Writes  website/data/site_data.js    (window.SITE_DATA = {...})
+        website/data/replays/<id>.js (one per replay, loaded by the Replay page when opened)
 
 A .js file (not .json) is used so index.html also works when opened straight from disk.
 Run from the project folder:  python website/build_data.py
@@ -18,7 +20,9 @@ PRED_DIR = ROOT / "outputs" / "predictions"
 SUMMARY = ROOT / "outputs" / "results_summary.json"
 UPCOMING_DIR = ROOT / "outputs" / "upcoming"
 RACES_CSV = ROOT / "data" / "clean" / "races.csv"
+REPLAY_DIR = ROOT / "outputs" / "replays"
 OUT = Path(__file__).resolve().parent / "data" / "site_data.js"
+REPLAY_OUT = OUT.parent / "replays"
 
 
 def ranks(values):
@@ -113,12 +117,29 @@ def main():
             upcoming = {"id": "next", **doc["race"], "strategy": doc["strategy"], "drivers": doc["drivers"],
                         "made_at": path.stat().st_mtime}
 
+    # replays: a small index in site_data.js, each replay in its own file (loaded on demand)
+    replays = []
+    REPLAY_OUT.mkdir(parents=True, exist_ok=True)
+    for old in REPLAY_OUT.glob("*.js"):
+        old.unlink()
+    for path in sorted(REPLAY_DIR.glob("*.json")) if REPLAY_DIR.exists() else []:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        (REPLAY_OUT / f"{doc['id']}.js").write_text(
+            f"(window.REPLAYS = window.REPLAYS || {{}})[{json.dumps(doc['id'])}] = "
+            + json.dumps(doc, separators=(",", ":")) + ";\n", encoding="utf-8")
+        replays.append({"id": doc["id"], "race_order": doc["race_order"], "year": doc["year"], "circuit": doc["circuit"],
+                        "laps": len(doc["screens"]), "drivers": [x["d"] for x in doc["drivers"]],
+                        "date": race_info.get(doc["race_order"], {}).get("date"),
+                        "has_prediction": any(r["id"] == doc["id"] for r in races)})
+    replays.sort(key=lambda x: x["race_order"])
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    payload = {"overall": overall, "races": races, "summary": summary, "upcoming": upcoming}
+    payload = {"overall": overall, "races": races, "summary": summary, "upcoming": upcoming, "replays": replays}
     OUT.write_text("window.SITE_DATA = " + json.dumps(payload, separators=(",", ":")) + ";\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}: {n} races; model MAE {overall['mae_model']:.3f} vs grid "
           f"{overall['mae_grid']:.3f}; better than grid in {overall['races_better']} of {n} races"
-          + (f"; next race: {upcoming['year']} {upcoming['circuit']}" if upcoming else ""))
+          + (f"; next race: {upcoming['year']} {upcoming['circuit']}" if upcoming else "")
+          + f"; {len(replays)} replays")
 
 
 if __name__ == "__main__":

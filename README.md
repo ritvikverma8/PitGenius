@@ -28,6 +28,7 @@ python -m pitgenius auto [--dry-run]            # race-weekend automation: does 
 python -m pitgenius replay 2025_montreal [--speed 60]   # replay a stored race as a lap-by-lap feed (ticker)
 python -m pitgenius replay 2025_montreal --screen 10    # timing screen every 10 laps (order, gaps, tyres, race status)
 python -m pitgenius replay 2025_montreal --driver VER   # the live strategy engine's pit call for one car, lap by lap
+python -m pitgenius replay 2025_montreal --export       # replay for the website's Replay page (then python website/build_data.py)
 python website/build_data.py    # outputs/ -> website/data/
 python -m unittest discover -s tests -t . -v    # regression tests (backtest reproduces the reference; next-race mode matches it)
 ```
@@ -39,7 +40,7 @@ python -m unittest discover -s tests -t . -v    # regression tests (backtest rep
 | `pitgenius/` | the package: `dataset.py` (loading, features), `models/` (one module per model), `simulator.py` (strategy + replay), `pipeline.py` (backtest), `retrain.py` / `registry.py` / `history.py` (versioned models, metric history, quality gate), `predict.py` (next race), `outputs.py` (JSON), `ingest/` (pull, clean), `store.py` (Parquet) |
 | `metrics/history.jsonl` | one line per `retrain`: headline metrics and the quality-gate result (in git) |
 | `models/` | saved model versions, `registry.json` lists them (not in git) |
-| `pitgenius/live/` | Project A (lap-by-lap decisions) on replayed races: `feed.py` (time-ordered race feed), `state.py` (race state, online safety-car detection), `engine.py` (live pit-stop calls by search in the multi-car simulator) |
+| `pitgenius/live/` | Project A (lap-by-lap decisions) on replayed races: `feed.py` (time-ordered race feed), `state.py` (race state, online safety-car detection), `engine.py` (live pit-stop calls by search in the multi-car simulator), `export.py` (replays for the website) |
 | `scripts/schedule_windows.ps1` | registers the hourly `auto` task in Windows Task Scheduler |
 | `tests/` | regression test and the reference outputs it compares against |
 | `website/` | static site reading the JSON outputs |

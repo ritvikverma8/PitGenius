@@ -10,6 +10,7 @@
     python -m pitgenius auto [--dry-run]           race-weekend automation: does whatever is due (run hourly)
     python -m pitgenius replay <race> [--speed 60] replay a stored race as a lap-by-lap feed (ticker)
     python -m pitgenius replay <race> --driver VER the live strategy engine's pit call for one car, lap by lap
+    python -m pitgenius replay <race> --export     write outputs/replays/<race>.json for the website's live view
 
 Options after `pull` or `clean` are passed straight to those steps (use `pull --help` to list them).
 """
@@ -60,6 +61,9 @@ def main(argv=None):
     rp.add_argument("--screen", type=int, default=0, metavar="N",
                     help="print the timing screen (order, gaps, tyres, status) every N laps instead of the ticker")
     rp.add_argument("--driver", default=None, help="driver code or number: print the strategy engine's call each lap")
+    rp.add_argument("--export", action="store_true", help="write the replay for the website (outputs/replays/)")
+    rp.add_argument("--drivers", default=None,
+                    help="with --export: comma-separated codes or numbers for engine calls, 'all', or 'none' (default: top 3 on the grid)")
     args = parser.parse_args(argv)
     if args.command == "store":
         from . import store
@@ -80,15 +84,25 @@ def main(argv=None):
         from .live.feed import ReplayFeed, find_race, ticker
         d = dataset.load()
         r = find_race(d, args.race)
-        if args.driver:
+        dr = d.dr[d.dr.race_order == r]
+
+        def driver_number(x):
+            hit = dr[(dr.driver_number.astype(str) == x) | (dr.name_acronym.astype(str).str.upper() == x.upper())]
+            if hit.empty:
+                sys.exit(f"driver {x} not in race {r}")
+            return int(hit.driver_number.iloc[0])
+
+        if args.export:
+            from .live.export import export
+            sel = (args.drivers or "").strip().lower()
+            drivers = (None if not sel else [] if sel == "none" else [int(x) for x in dr.driver_number] if sel == "all"
+                       else [driver_number(x.strip()) for x in args.drivers.split(",")])
+            export(d, r, drivers)
+        elif args.driver:
             from .live.engine import Engine, context, format_call
             from .live.state import RaceState
             races = d.races.set_index("race_order")
-            dr = d.dr[d.dr.race_order == r]
-            hit = dr[(dr.driver_number.astype(str) == args.driver) | (dr.name_acronym.astype(str).str.upper() == args.driver.upper())]
-            if hit.empty:
-                sys.exit(f"driver {args.driver} not in race {r}")
-            drv = int(hit.driver_number.iloc[0])
+            drv = driver_number(args.driver)
             print(f"{races.loc[r, 'year']} {races.loc[r, 'circuit']}: building the pre-race models ...")
             eng, st = Engine(context(d, r)), RaceState()
             for m in ReplayFeed(d, r, speed=args.speed):

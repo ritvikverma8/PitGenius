@@ -246,6 +246,7 @@
       <div class="race-nav">
         <a class="btn" href="#/races">← All races</a>
         <div class="btn-group">
+          ${(DATA.replays || []).some((x) => x.id === r.id) ? `<a class="btn" href="#/replay/${esc(r.id)}">Lap-by-lap replay</a>` : ""}
           <a class="btn" ${prev ? `href="#/race/${prev.id}"` : 'aria-disabled="true"'}>← ${prev ? esc(prev.circuit) : "Previous"}</a>
           <a class="btn" ${next ? `href="#/race/${next.id}"` : 'aria-disabled="true"'}>${next ? esc(next.circuit) : "Next"} →</a>
         </div>
@@ -444,6 +445,201 @@
     });
   }
 
+  /* ---------- replays (live view of a replayed race) ---------- */
+  let replayTimer = null;
+  const stopReplay = () => { if (replayTimer) clearInterval(replayTimer); replayTimer = null; };
+  const STATUS_LABEL = { GREEN: "Green", SC: "Safety car", VSC: "Virtual SC", RED: "Red flag" };
+  const tyreBadge = (c, age) => (c ? `<span class="tyre ${esc(c)}" title="${esc(COMPOUND[c] || c)}">${esc(c)}</span>${age === null || age === undefined ? "" : `<span class="num small muted"> ${age}</span>` }` : "–");
+
+  function viewReplays() {
+    const list = DATA.replays || [];
+    const cards = list.map((x) => `<a class="race-card" href="#/replay/${esc(x.id)}">
+        <div class="rc-top"><span class="rc-name">${esc(x.circuit)}</span><span class="rc-date">${esc(dateLabel(x.date))}</span></div>
+        <div class="rc-scores"><span><b>${x.laps}</b> laps</span><span>calls: <b>${x.drivers.length ? x.drivers.map(esc).join(", ") : "none"}</b></span></div></a>`).join("");
+    app.innerHTML = `<div class="page-head"><span class="eyebrow">Live view · replays</span><h1>Race replays</h1>
+      <p class="lead">Stored races played back lap by lap, with only what was known at each moment: the running order, tyres,
+      race status (official, and estimated from lap times alone) and the strategy engine's pit call for selected drivers.</p></div>
+      ${list.length ? `<div class="race-grid">${cards}</div>` : `<div class="card"><p class="muted">No replays yet. Export one from the project folder, then rebuild the site data:</p>
+      <pre class="note" style="margin-top:10px">python -m pitgenius replay 2025_montreal --export
+python website/build_data.py</pre></div>`}`;
+  }
+
+  function loadReplay(id, done) {
+    window.REPLAYS = window.REPLAYS || {};
+    if (window.REPLAYS[id]) return done(window.REPLAYS[id]);
+    const s = document.createElement("script");
+    s.src = `data/replays/${encodeURIComponent(id)}.js`;
+    s.onload = () => done(window.REPLAYS[id] || null);
+    s.onerror = () => done(null);
+    document.body.appendChild(s);
+  }
+
+  function statusBadge(st) {
+    return `<span class="status-badge ${esc(st || "GREEN")}">${esc(STATUS_LABEL[st] || st || "–")}</span>`;
+  }
+
+  function statusStrip(rp, lapNow) {
+    const W = 960, H = 46, L = 74, R = 8, n = rp.race_laps;
+    const x = (lap) => L + ((lap - 1) / n) * (W - L - R), w = (W - L - R) / n;
+    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Race status by lap: official and estimated from lap times" });
+    const col = { GREEN: "var(--surface-2)", SC: "var(--medium)", VSC: "color-mix(in srgb, var(--medium) 45%, transparent)", RED: "var(--bad)" };
+    [["Official", "official", 4], ["Estimated", "estimated", 22]].forEach(([label, key, y]) => {
+      s.appendChild(svg("text", { x: 0, y: y + 11 }, label));
+      rp.status_history.forEach((h) => s.appendChild(svg("rect", { x: x(h.lap), y, width: Math.max(w - 0.6, 0.6), height: 14, fill: col[h[key]] || col.GREEN })));
+    });
+    s.appendChild(svg("line", { x1: x(lapNow) + w / 2, x2: x(lapNow) + w / 2, y1: 0, y2: 40, stroke: "var(--accent)", "stroke-width": 2 }));
+    return s;
+  }
+
+  function callChart(rp, drv, lapNow) {
+    const W = 520, H = 210, L = 34, R = 10, T = 12, B = 28, n = rp.race_laps;
+    const calls = drv.calls.filter((c) => c.box || c.stay);
+    const vals = calls.flatMap((c) => [c.box && c.box.pos, c.stay && c.stay.pos]).filter((v) => v !== null && v !== undefined);
+    const maxP = Math.max(3, Math.ceil(Math.max(...vals, 1)));
+    const x = (lap) => L + ((lap - 1) / (n - 1)) * (W - L - R);
+    const y = (p) => T + ((p - 1) / (maxP - 1)) * (H - T - B);
+    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Expected finishing position if boxing now or staying out, by lap, for ${drv.d}` });
+    for (let p = 1; p <= maxP; p += Math.max(1, Math.round(maxP / 6))) {
+      s.appendChild(svg("line", { x1: L, x2: W - R, y1: y(p), y2: y(p), class: "gridline" }));
+      s.appendChild(svg("text", { x: L - 6, y: y(p) + 4, "text-anchor": "end" }, `P${p}`));
+    }
+    drv.stops.forEach((st) => {
+      s.appendChild(svg("line", { x1: x(st.lap + 0.5), x2: x(st.lap + 0.5), y1: T, y2: H - B, stroke: "var(--text)", "stroke-width": 2 }));
+      s.appendChild(svg("text", { x: x(st.lap + 0.5) + 3, y: T + 10, fill: "var(--text)", "font-weight": "700" }, `team: ${st.c}`));
+    });
+    const line = (key, color, dash) => {
+      const pts = calls.filter((c) => c[key]).map((c) => `${x(c.lap)},${y(c[key].pos)}`);
+      if (pts.length > 1) s.appendChild(svg("polyline", { points: pts.join(" "), fill: "none", stroke: color, "stroke-width": 2, "stroke-dasharray": dash || "" }));
+    };
+    line("stay", "var(--grid)");
+    line("box", "var(--accent)", "4 3");
+    calls.filter((c) => c.call.startsWith("BOX")).forEach((c) => s.appendChild(svg("circle", { cx: x(c.lap), cy: H - B + 2, r: 3.5, fill: "var(--accent)" })));
+    s.appendChild(svg("line", { x1: x(lapNow), x2: x(lapNow), y1: T, y2: H - B, stroke: "var(--accent)", "stroke-opacity": 0.35, "stroke-width": 6 }));
+    s.appendChild(svg("text", { x: L, y: H - 6 }, "lap 1"));
+    s.appendChild(svg("text", { x: W - R, y: H - 6, "text-anchor": "end" }, `lap ${n}`));
+    return s;
+  }
+
+  function viewReplay(id, startLap) {
+    const meta = (DATA.replays || []).find((x) => x.id === id);
+    if (!meta) return viewNotFound();
+    app.innerHTML = `<div class="card"><p class="muted">Loading replay…</p></div>`;
+    loadReplay(id, (rp) => {
+      if (!location.hash.replace(/^#\/?/, "").startsWith(`replay/${id}`)) return;      // navigated away meanwhile
+      if (!rp) {
+        app.innerHTML = `<div class="card"><h2>Replay file missing</h2><p class="muted" style="margin-top:8px">Run <code>python website/build_data.py</code> again, then reload.</p></div>`;
+        return;
+      }
+      renderReplay(rp, meta, startLap);
+    });
+  }
+
+  function renderReplay(rp, meta, startLap) {
+    const screens = rp.screens, N = screens.length;
+    let idx = Math.max(0, screens.findIndex((s) => s.lap === startLap)), sel = rp.drivers.length ? rp.drivers[0].n : null, speed = 1;
+    app.innerHTML = `
+      <div class="race-nav">
+        <a class="btn" href="#/replay">← All replays</a>
+        ${meta.has_prediction ? `<a class="btn" href="#/race/${esc(rp.id)}">Pre-race prediction →</a>` : ""}
+      </div>
+      <div class="page-head">
+        <span class="eyebrow">Replay · ${esc(rp.year)} season · ${esc(dateLabel(meta.date))}</span>
+        <h1>${esc(rp.circuit)}</h1>
+        <p class="muted">${esc(rp.race_laps)} laps. Everything below uses only what was known at the end of the lap shown.</p>
+      </div>
+      <section class="card replay-controls">
+        <button class="btn" id="rp-play" aria-label="Play">▶ Play</button>
+        <input type="range" id="rp-lap" min="0" max="${N - 1}" value="0" aria-label="Lap">
+        <span class="lap-label num" id="rp-label"></span>
+        <div class="btn-group" role="group" aria-label="Playback speed">
+          ${[1, 2, 4].map((v) => `<button class="btn ${v === 1 ? "active" : ""}" data-speed="${v}">${v} lap${v > 1 ? "s" : ""}/s</button>`).join("")}</div>
+        <div class="status-now" id="rp-status"></div>
+        <div id="rp-strip" class="chart" style="flex-basis:100%"></div>
+      </section>
+      <div class="replay-grid section">
+        <section class="card"><div class="section-head"><h2>Running order</h2><span class="muted small">gap to leader · interval</span></div>
+          <div class="table-wrap"><table class="tower"><thead><tr><th class="c">Pos</th><th>Driver</th><th class="r">Gap</th><th class="r">Int.</th>
+            <th>Tyre</th><th class="c">Stops</th><th class="hide-sm">Used</th><th></th></tr></thead><tbody id="rp-tower"></tbody></table></div></section>
+        <section class="card" id="rp-engine"></section>
+      </div>`;
+
+    const lapEl = document.getElementById("rp-lap"), playBtn = document.getElementById("rp-play");
+    const render = () => {
+      const sc = screens[idx], lap = sc.lap;
+      document.getElementById("rp-label").textContent = `Lap ${lap} / ${rp.race_laps}`;
+      lapEl.value = idx;
+      const p = sc.probs;
+      document.getElementById("rp-status").innerHTML = `<span class="fact-label">Official</span> ${statusBadge(sc.official)}
+        <span class="fact-label">From lap times</span> ${statusBadge(sc.estimated)}
+        ${p ? `<span class="prob-bar" title="Green ${pct(p.GREEN)} · VSC ${pct(p.VSC)} · SC ${pct(p.SC)}">
+          <i style="width:${(p.GREEN || 0) * 100}%;background:var(--good)"></i><i style="width:${(p.VSC || 0) * 100}%;background:color-mix(in srgb, var(--medium) 55%, transparent)"></i><i style="width:${(p.SC || 0) * 100}%;background:var(--medium)"></i></span>` : ""}`;
+      const strip = document.getElementById("rp-strip");
+      strip.innerHTML = "";
+      strip.appendChild(statusStrip(rp, lap));
+      document.getElementById("rp-tower").innerHTML = sc.cars.map((c) => {
+        const gap = c.out ? "" : c.gap === null ? (c.p === 1 ? "Leader" : "") : typeof c.gap === "string" ? c.gap : `+${fmt(c.gap, 1)}`;
+        const flag = c.out ? '<span class="result-dnf">OUT</span>' : c.pit ? '<span class="tag">PIT</span>' : "";
+        return `<tr class="${c.n === sel ? "sel" : ""} ${c.out ? "out" : ""}"><td class="c"><span class="pos-badge">${c.p}</span></td>
+          <td><span class="drv" title="${esc(c.team || "")}">${esc(c.d)}</span></td>
+          <td class="r num">${esc(gap)}</td><td class="r num">${c.int === null || c.out ? "" : "+" + fmt(c.int, 1)}</td>
+          <td>${c.out ? "" : tyreBadge(c.c, c.age)}</td><td class="c num">${c.stops}</td>
+          <td class="hide-sm">${[...(c.used || "")].map((x) => `<span class="tyre ${esc(x)} mini">${esc(x)}</span>`).join("")}</td><td>${flag}</td></tr>`;
+      }).join("");
+      renderEngine(lap);
+    };
+
+    const renderEngine = (lap) => {
+      const box = document.getElementById("rp-engine");
+      if (!rp.drivers.length) {
+        box.innerHTML = `<h2>Strategy engine</h2><p class="note" style="margin-top:12px">This replay was exported without engine calls.
+          Export with <code>--drivers VER,NOR</code> (or <code>all</code>) to see them.</p>`;
+        return;
+      }
+      const drv = rp.drivers.find((x) => x.n === sel);
+      const call = [...drv.calls].reverse().find((c) => c.lap <= lap);
+      const stopsSoFar = drv.stops.filter((s) => s.lap <= lap);
+      const opt = (o) => (o ? `P${fmt(o.pos, 2)} <span class="muted small">(${esc(o.plan)})</span>` : "–");
+      box.innerHTML = `<div class="section-head"><h2>Strategy engine</h2>
+          <div class="btn-group" role="group" aria-label="Driver">${rp.drivers.map((x) => `<button class="btn ${x.n === sel ? "active" : ""}" data-drv="${x.n}">${esc(x.d)}</button>`).join("")}</div></div>
+        ${call ? `<div class="call-big ${call.call.startsWith("BOX") ? "box" : ""}">${esc(call.call)}</div>
+          <p class="muted small">Call made at the end of lap ${call.lap} (P${call.position}, ${esc(COMPOUND[call.c] || call.c)} ${call.age} laps old${call.status !== "GREEN" ? ", " + esc(STATUS_LABEL[call.status] || call.status) : ""}).
+          Plan: <b>${esc(call.plan)}</b>, expected finish P${fmt(call.pos, 2)}${call.pace !== null && call.pace !== undefined ? `; pace vs pre-race ${call.pace > 0 ? "+" : ""}${fmt(call.pace, 2)} s/lap` : ""}.</p>
+          <div class="facts" style="margin-top:12px">
+            <div><div class="fact-label">Box this lap</div><div class="fact-value">${opt(call.box)}</div></div>
+            <div><div class="fact-label">Stay out</div><div class="fact-value">${opt(call.stay)}</div></div></div>
+          <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Options tried (best first)</th><th class="r">Exp. finish</th><th class="r">Margin</th></tr></thead>
+            <tbody>${call.options.map((o) => `<tr><td>${esc(o.plan)}</td><td class="r num">P${fmt(o.pos, 2)}</td><td class="r num">${o.margin > 0 ? "+" : ""}${fmt(o.margin, 1)} s</td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="note" style="margin-top:12px">No call yet: calls start at the end of lap 2 (and none is made while the car is in the pit lane).</p>`}
+        <div id="rp-callchart" class="chart" style="margin-top:14px"></div>
+        <div class="legend" style="margin-top:4px">
+          <span><i class="swatch" style="background:var(--grid)"></i>Stay out</span>
+          <span><i class="swatch" style="background:var(--accent)"></i>Box this lap</span>
+          <span><i class="swatch dot" style="background:var(--accent)"></i>Engine says box</span>
+          <span><i class="swatch" style="background:var(--text)"></i>Team's real stop</span></div>
+        <p class="muted small" style="margin-top:8px">Team stops so far: ${stopsSoFar.length ? stopsSoFar.map((s) => `end of lap ${s.lap} → ${esc(COMPOUND[s.c] || s.c)}`).join(", ") : "none"}.
+          Margin = expected time to the best other car (negative = ahead).</p>`;
+      document.getElementById("rp-callchart").appendChild(callChart(rp, drv, lap));
+      box.querySelectorAll("[data-drv]").forEach((b) => b.addEventListener("click", () => { sel = Number(b.dataset.drv); render(); }));
+    };
+
+    const setIdx = (i) => { idx = Math.max(0, Math.min(N - 1, i)); render(); };
+    const play = () => {
+      stopReplay();
+      playBtn.textContent = "❚❚ Pause"; playBtn.setAttribute("aria-label", "Pause");
+      replayTimer = setInterval(() => { if (idx >= N - 1) return pause(); setIdx(idx + 1); }, 1000 / speed);
+    };
+    const pause = () => { stopReplay(); playBtn.textContent = "▶ Play"; playBtn.setAttribute("aria-label", "Play"); };
+    playBtn.addEventListener("click", () => (replayTimer ? pause() : (idx >= N - 1 && setIdx(0), play())));
+    lapEl.addEventListener("input", () => setIdx(Number(lapEl.value)));
+    app.querySelectorAll("[data-speed]").forEach((b) => b.addEventListener("click", () => {
+      speed = Number(b.dataset.speed);
+      app.querySelectorAll("[data-speed]").forEach((o) => o.classList.toggle("active", o === b));
+      if (replayTimer) play();
+    }));
+    lapEl.addEventListener("keydown", (ev) => { if (ev.key === " ") { ev.preventDefault(); playBtn.click(); } });
+    render();
+  }
+
   function viewNotFound() {
     app.innerHTML = `<div class="card"><h2>Page not found</h2><p class="muted" style="margin-top:8px"><a href="#/">Back to the season overview</a></p></div>`;
   }
@@ -451,18 +647,21 @@
   /* ---------- router ---------- */
   function route() {
     hideTip();
+    stopReplay();
     const h = location.hash.replace(/^#\/?/, "");
-    const [page, arg] = h.split("/");
-    const nav = page === "race" ? "races" : page === "next" ? "season" : page || "season";
+    const [page, arg, arg2] = h.split("/");
+    const nav = page === "race" ? "races" : page === "next" ? "season" : page || "season";   // "replay" -> Replay tab
     document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === nav));
     if (!page) viewSeason();
     else if (page === "races") viewRaces();
     else if (page === "race" && arg) viewRace(decodeURIComponent(arg));
     else if (page === "method") viewMethod();
     else if (page === "next") viewNext();
+    else if (page === "replay" && arg) viewReplay(decodeURIComponent(arg), Number(arg2) || 1);
+    else if (page === "replay") viewReplays();
     else viewNotFound();
-    const titles = { season: "Season", races: "Races", method: "Method" };
-    document.title = page === "next" ? "Next race · PitGenius" : page === "race" && arg ? `${arg.replace(/_/g, " ").replace(/-/g, " ")} · PitGenius` : `${titles[nav] || "PitGenius"} · PitGenius`;
+    const titles = { season: "Season", races: "Races", method: "Method", replay: "Replays" };
+    document.title = page === "next" ? "Next race · PitGenius" : (page === "race" || page === "replay") && arg ? `${page === "replay" ? "Replay: " : ""}${arg.replace(/_/g, " ").replace(/-/g, " ")} · PitGenius` : `${titles[nav] || "PitGenius"} · PitGenius`;
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
