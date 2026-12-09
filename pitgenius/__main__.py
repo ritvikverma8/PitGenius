@@ -56,6 +56,8 @@ def main(argv=None):
     rp = sub.add_parser("replay", help="replay a stored race as a time-ordered feed and print a ticker")
     rp.add_argument("race", help="race_order or a name like 2026_yas-marina-circuit")
     rp.add_argument("--speed", type=float, default=None, help="race seconds per wall second (default: no waiting)")
+    rp.add_argument("--screen", type=int, default=0, metavar="N",
+                    help="print the timing screen (order, gaps, tyres, status) every N laps instead of the ticker")
     args = parser.parse_args(argv)
     if args.command == "store":
         from . import store
@@ -75,7 +77,19 @@ def main(argv=None):
         from . import dataset
         from .live.feed import ReplayFeed, find_race, ticker
         d = dataset.load()
-        ticker(ReplayFeed(d, find_race(d, args.race), speed=args.speed))
+        r = find_race(d, args.race)
+        if not args.screen:
+            ticker(ReplayFeed(d, r, speed=args.speed))
+        else:
+            from .live.state import RaceState, format_snapshot, hmm_params
+            st, shown = RaceState(hmm_params(d, r)), 0
+            for m in ReplayFeed(d, r, speed=args.speed):
+                st.update(m)
+                lap = st.snapshot()["lap"]
+                if m.kind == "lap" and lap >= shown + args.screen and all(c.laps >= lap or c.retired for c in st.cars.values()):
+                    shown = lap
+                    print(format_snapshot(st.snapshot()), end="\n\n")
+            print(format_snapshot(st.snapshot()))
     elif args.command == "pull-upcoming":
         from .ingest import upcoming
         upcoming.pull(year=args.year, meeting_key=args.meeting)

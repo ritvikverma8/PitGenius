@@ -32,7 +32,8 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 13. Multi-car simulator (overtaking model + Model 3) | done: `racesim.py`; multi-car replay beats the grid (0.848 vs 0.809); as a pre-race forecast it adds nothing to Model 0a, so Model 3 is not needed; undercut explains only ~2 of the ~8 laps of late first-stop bias |
 | | 14. Re-test replay vs grid | done within step 13: multi-car replay Spearman 0.848 vs grid 0.809 (47 races; 95% CI of the difference above 0) |
 | 5 Project A (**replay only**: no OpenF1 paid tier, decided 2026-12-09) | 15. Replay feed | done: `pitgenius/live/feed.py`, `python -m pitgenius replay <race>` |
-| | 16-19. Live state + HMM, live strategy engine, live view, replay evaluation | not started |
+| | 16. Live race state + online HMM | done: `pitgenius/live/state.py`; online SC/VSC macro F1 0.688 (0.724 with one lap of hindsight; offline Viterbi 0.815); `replay <race> --screen N` |
+| | 17-19. Live strategy engine, live view, replay evaluation | not started |
 | | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | planned, later (added 2026-12-09) |
 | 6 Polish | 21. Model cards, README, write-up | not started |
 
@@ -114,7 +115,7 @@ the test reference were updated deliberately in step 11; everything else is stil
 | `metrics/history.jsonl` | metric history (in git) |
 | `models/` | saved model versions + `registry.json` (not in git) |
 | `pitgenius/automation.py`, `scripts/schedule_windows.ps1` | race-weekend automation; hourly Task Scheduler registration |
-| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py`, `test_automation.py` + `reference/` (the notebook's outputs) |
+| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py`, `test_automation.py`, `test_racesim.py`, `test_feed.py`, `test_state.py` + `reference/` (the notebook's outputs) |
 | `website/` | static site; reads `website/data/site_data.js` built from `outputs/` |
 | `coursework/` | notebook-era material: report PDF, guide, graphs, old scripts, legacy FastF1 data, stale outputs |
 | `PitGenius_Models_0_3.ipynb` | coursework notebook (still at the root; it has the algorithm comparisons; no longer needed for outputs) |
@@ -231,6 +232,21 @@ Notes for the next steps:
   prints a readable feed. All 71 races build (3.4 s total); 207 of 79,792 laps have no time and are
   skipped. `tests/test_feed.py` (7 tests: order, completeness, no early tyre info, pits after
   in-laps, Montreal 2025 drive-throughs vs the four real late stops, retirements = results).
+- Step 16: `live/state.py`. `RaceState(hmm_params).update(message)` keeps each car (laps, line
+  crossings, last lap, compound, tyre age, stint, tyre stops, compounds used, in pit, retired), the
+  running order (laps completed, then last crossing time), gap/interval at the same timing line
+  ("+n laps" for lapped cars), the official status from race control (SC/VSC/RED; "ending" = GREEN)
+  and an estimated status from lap times: the safety-car HMM (`hmm_params(d, r)` fits it on races
+  before r only) run as a forward filter. A lap is summarised once 80% of running cars (min 5) have
+  completed it; the median-lap reference is the running median of per-lap medians (the race median is
+  not known live). One lap later each lap gets a `confirmed` status (one-step smoothing).
+  Evaluation on the 43 test races (race_order >= 25 with SC data): online macro F1 0.688 (SC 0.623,
+  VSC 0.469), confirmed 0.724, offline Viterbi 0.815, simple online threshold rule 0.571; 60 SC/VSC
+  periods, 95% detected, delay in laps {0: 39, 1: 8, 2: 6, 3: 2, 4: 1, 5: 1}; final running order vs
+  classification Spearman 0.992 mean (min 0.886); 2.7 s for all races. Official race-control messages
+  are what the strategy engine should use; the estimate is a fallback/check. `snapshot()` (dict) and
+  `format_snapshot()` (text timing screen); `tests/test_state.py` (5 tests: final order, stops = tyre
+  stops, Montreal late SC official + detected, confirmed one lap later, lead-lap gaps ordered).
 - Step 20 (RL policy) design notes: state = lap, position, gaps ahead/behind, compound, tyre age, stops
   made, SC/VSC status, laps left; actions = stay out / pit for S, M, H; reward = finishing position
   (penalty if the two-compound rule is not met); one learning car, others on the recommended plans;
@@ -241,6 +257,10 @@ Notes for the next steps:
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-09**: Phase 5 step 16 done (live race state + online safety-car HMM).
+  - Commit `1bd4060` (step 15).
+  - `pitgenius/live/state.py`, `replay --screen N`, `tests/test_state.py`.
 
 - **2026-12-09**: Phase 5 step 15 done (replay feed).
   - Commit `9acc1c2` (steps 13-14 and the plan update).
