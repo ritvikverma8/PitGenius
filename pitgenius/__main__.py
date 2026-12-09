@@ -11,6 +11,7 @@
     python -m pitgenius replay <race> [--speed 60] replay a stored race as a lap-by-lap feed (ticker)
     python -m pitgenius replay <race> --driver VER the live strategy engine's pit call for one car, lap by lap
     python -m pitgenius replay <race> --export     write outputs/replays/<race>.json for the website's live view
+    python -m pitgenius evaluate-live              replay evaluation of the live strategy engine -> outputs/live_eval/
 
 Options after `pull` or `clean` are passed straight to those steps (use `pull --help` to list them).
 """
@@ -64,6 +65,10 @@ def main(argv=None):
     rp.add_argument("--export", action="store_true", help="write the replay for the website (outputs/replays/)")
     rp.add_argument("--drivers", default=None,
                     help="with --export: comma-separated codes or numbers for engine calls, 'all', or 'none' (default: top 3 on the grid)")
+    ev = sub.add_parser("evaluate-live", help="evaluate the live strategy engine on replayed test races")
+    ev.add_argument("--drivers", type=int, default=5, help="engine calls for the first N cars on the grid (default 5)")
+    ev.add_argument("--workers", type=int, default=None, help="parallel processes (default: CPU count - 2)")
+    ev.add_argument("--races", default=None, help="comma-separated race_orders (default: every simulated test race)")
     args = parser.parse_args(argv)
     if args.command == "store":
         from . import store
@@ -76,6 +81,10 @@ def main(argv=None):
         out = retrain(write=not args.no_write, last_race=args.last_race, force=args.force)
         if out["version"] is None:
             sys.exit(1)
+    elif args.command == "evaluate-live":
+        from .live.evaluate import run
+        run(n_drivers=args.drivers, workers=args.workers,
+            races=None if not args.races else [int(x) for x in args.races.split(",")])
     elif args.command == "auto":
         from .automation import auto
         auto(dry_run=args.dry_run)

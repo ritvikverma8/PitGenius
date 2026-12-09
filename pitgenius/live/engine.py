@@ -286,8 +286,10 @@ class Engine:
                          "used": sorted(set(used) | {comp_L}), "k": k})
         return cars
 
-    def decide(self, state, driver):
-        """Call for `driver`, who has just completed lap L = its laps. None if no call can be made."""
+    def decide(self, state, driver, extra=()):
+        """Call for `driver`, who has just completed lap L = its laps. None if no call can be made.
+        extra: plans (stops, compounds) to evaluate alongside but never to choose (e.g. the team's real
+        plan, for evaluation); returned under "extra". The random draws do not depend on extra."""
         ctx, s = self.ctx, self.ctx.s
         self.driver = driver
         me = state.cars[driver]
@@ -327,6 +329,10 @@ class Engine:
         cands = list(cands.values())
         if not cands:
             return None
+        n_own = len(cands)
+        for st_, cs in extra:
+            if all(c in SLICKS for c in cs) and all(p > L for p in st_) and len(st_) <= racesim.MAX_STOPS:
+                cands.append((np.nan, tuple(st_), tuple(cs)))
 
         # multi-car simulation from the end of lap L
         K, S, N = len(cands), len(status), len(s.drivers)
@@ -358,11 +364,12 @@ class Engine:
         exp_pos = pos[:, i_me].reshape(K, S).mean(1)
         others = np.delete(np.where(np.isfinite(Tf), Tf, np.nan), i_me, axis=1)
         exp_t = (Tf[:, i_me] - np.nanmin(others, 1)).reshape(K, S).mean(1)     # margin to the best other car
-        order = sorted(range(K), key=lambda k: (round(exp_pos[k] / TIE), exp_t[k]))
+        order = sorted(range(n_own), key=lambda k: (round(exp_pos[k] / TIE), exp_t[k]))
         label = lambda st_, cs: " ".join(f"L{p}->{COMP_LETTER[c]}" for p, c in zip(st_, cs)) or "no more stops"
-        options = [{"stops": list(cands[k][1]), "compounds": list(cands[k][2]), "plan": label(cands[k][1], cands[k][2]),
-                    "expected_position": float(exp_pos[k]), "expected_margin_s": float(exp_t[k]),
-                    "single_car_cost": float(cands[k][0])} for k in order]
+        option = lambda k: {"stops": list(cands[k][1]), "compounds": list(cands[k][2]), "plan": label(cands[k][1], cands[k][2]),
+                            "expected_position": float(exp_pos[k]), "expected_margin_s": float(exp_t[k]),
+                            "single_car_cost": float(cands[k][0])}
+        options = [option(k) for k in order]
         best = options[0]
         box = bool(best["stops"]) and best["stops"][0] == L + 1
         box_opts = [o for o in options if o["stops"][:1] == [L + 1]]
@@ -373,7 +380,8 @@ class Engine:
                 "call": f"BOX -> {COMP_LETTER[best['compounds'][0]]}" if box else "STAY OUT",
                 "plan": best["plan"], "expected_position": best["expected_position"],
                 "box_now": box_opts[0] if box_opts else None, "stay_out": stay_opts[0] if stay_opts else None,
-                "options": options, "pace_adjustment": pace_adj.get(driver)}
+                "options": options, "pace_adjustment": pace_adj.get(driver),
+                "extra": [option(k) for k in range(n_own, K)]}
 
 
 def format_call(c):

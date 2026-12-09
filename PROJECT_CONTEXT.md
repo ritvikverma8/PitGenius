@@ -35,7 +35,7 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 16. Live race state + online HMM | done: `pitgenius/live/state.py`; online SC/VSC macro F1 0.688 (0.724 with one lap of hindsight; offline Viterbi 0.815); `replay <race> --screen N` |
 | | 17. Live strategy engine (search in the multi-car simulator) | done: `pitgenius/live/engine.py`, `replay <race> --driver VER`; ~0.6 s per call; quality of the calls is measured in step 19 |
 | | 18. Live view | done: `pitgenius/live/export.py` (`replay <race> --export`), website Replay page (`#/replay/<race>[/<lap>]`) |
-| | 19. Replay evaluation | not started |
+| | 19. Replay evaluation | done: `pitgenius/live/evaluate.py`, `python -m pitgenius evaluate-live`; the engine stops too late (no BOX call before the team's first stop in 75% of cars) and almost never boxes under a safety car (7% vs teams 28%): inherits Model 2's early-wear underestimate, which must be fixed next |
 | | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | planned, later (added 2026-12-09) |
 | 6 Polish | 21. Model cards, README, write-up | not started |
 
@@ -117,7 +117,7 @@ the test reference were updated deliberately in step 11; everything else is stil
 | `metrics/history.jsonl` | metric history (in git) |
 | `models/` | saved model versions + `registry.json` (not in git) |
 | `pitgenius/automation.py`, `scripts/schedule_windows.ps1` | race-weekend automation; hourly Task Scheduler registration |
-| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py`, `test_automation.py`, `test_racesim.py`, `test_feed.py`, `test_state.py`, `test_engine.py`, `test_export.py` + `reference/` (the notebook's outputs) |
+| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py`, `test_automation.py`, `test_racesim.py`, `test_feed.py`, `test_state.py`, `test_engine.py`, `test_export.py`, `test_live_eval.py` + `reference/` (the notebook's outputs) |
 | `website/` | static site; reads `website/data/site_data.js` built from `outputs/` |
 | `coursework/` | notebook-era material: report PDF, guide, graphs, old scripts, legacy FastF1 data, stale outputs |
 | `PitGenius_Models_0_3.ipynb` | coursework notebook (still at the root; it has the algorithm comparisons; no longer needed for outputs) |
@@ -291,6 +291,26 @@ Notes for the next steps:
   replay. Exported now: Imola 2025, Montreal 2025, Abu Dhabi 2026. Checked in headless Chrome.
   `tests/test_export.py` (5 tests: one screen per lap, complete screens, lead-lap gaps known when shown,
   final order = winner, Montreal late SC).
+- Step 19: `live/evaluate.py` (`python -m pitgenius evaluate-live [--drivers 5] [--workers N] [--races ..]`,
+  outputs/live_eval/: calls.csv, meta.json, summary.json). All 36 simulated test races, first 5 cars on
+  the grid, an engine call every lap (9,556 calls, 177 cars, 276 team tyre stops; 22 min on 14 processes,
+  ~1.5 s per call under contention). The team's real remaining plan is evaluated in the same simulation
+  (`Engine.decide(extra=...)`, never chosen; random draws unchanged). Baseline: the pre-race plan's stops.
+  Results (engine / pre-race plan):
+  - team stops with a BOX call (plan stop) in the k laps before: k=0 18% / 3%, k=2 24% / 12%, k=5 25% / 31%;
+  - BOX episodes (plan stops) with a team stop within k laps: k=0 7% / 4%, k=2 25% / 16%, k=5 46% / 41%;
+  - first stop: engine never says BOX before the team's first stop for 75% of cars (20% earlier, 5% within
+    2 laps); the plan is later than the team for 79% (median +8 laps);
+  - safety cars (165 car x period): teams stopped in 28%, the engine said BOX in 7% (11% when the team
+    stopped, 5% when it stayed out); agreement 71% only because both mostly stay out;
+  - by the simulator's own judgement the engine's call is 0.53 positions better than the team's plan
+    (team better by > 0.25 on 1% of laps): this is the simulator grading itself and mostly says the
+    simulator believes teams stop too early.
+  Reading: live information helps timing (exact-lap matches 18% vs 3%), but the engine shares the
+  pre-race simulator's flaw: Model 2 underestimates early-stint wear, so it waits too long and a cheaper
+  stop under a safety car rarely pays in its world. Next: calibrate tyre wear / stop timing to real team
+  stops (walk-forward) before the RL policy (step 20), then re-run this evaluation. `tests/test_live_eval.py`
+  (4 scoring tests on made-up calls).
 - Step 20 (RL policy) design notes: state = lap, position, gaps ahead/behind, compound, tyre age, stops
   made, SC/VSC status, laps left; actions = stay out / pit for S, M, H; reward = finishing position
   (penalty if the two-compound rule is not met); one learning car, others on the recommended plans;
@@ -301,6 +321,10 @@ Notes for the next steps:
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-09**: Phase 5 step 19 done (replay evaluation of the live engine).
+  - Commit `adaa584` (step 18).
+  - `pitgenius/live/evaluate.py`, `evaluate-live` command, `Engine.decide(extra=)`, `tests/test_live_eval.py`.
 
 - **2026-12-09**: Phase 5 step 18 done (live view: replay page).
   - Commit `5673c1d` (step 17).
