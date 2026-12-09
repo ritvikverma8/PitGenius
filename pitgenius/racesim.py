@@ -90,7 +90,25 @@ def _tyre_cost(cost, comp, age):
     return cost[comp, a0] * (1 - f) + cost[comp, a0 + 1] * f
 
 
-def simulate(s, comps, stops, start_age, status, ovt_model, rng, retire_lap=None):
+@dataclass
+class Start:
+    """Race state at the end of lap `lap`, to simulate the rest of the race from (Phase 5)."""
+    lap: int
+    T: np.ndarray             # [B, N] cumulative time at the line at the end of `lap` (leader ~ any origin)
+    alive: np.ndarray         # [B, N]
+    sc_run: np.ndarray        # [B] safety-car laps so far in the current period (0 if not under SC)
+
+
+def _draws(rng, shape, crn, kind):
+    """Random draws; with crn > 1 the B scenarios are crn identical blocks (common random numbers,
+    so that candidate plans in different blocks face the same luck)."""
+    B = shape[0]
+    sub = (B // crn,) + shape[1:]
+    x = rng.normal(0, NOISE_SD, sub) if kind == "normal" else rng.random(sub)
+    return np.tile(x, (crn,) + (1,) * (len(shape) - 1)) if crn > 1 else x
+
+
+def simulate(s, comps, stops, start_age, status, ovt_model, rng, retire_lap=None, start=None, crn=1):
     """Run B scenarios.
 
     comps:      [B, N, MAX_STOPS + 1] compound codes per stint (-1 unused)
@@ -98,24 +116,28 @@ def simulate(s, comps, stops, start_age, status, ovt_model, rng, retire_lap=None
     start_age:  [B, N] tyre age at the start
     status:     [B, n_laps + 1] lap status (0 green, 1 SC, 2 VSC), index = lap number
     retire_lap: [B, N] lap on which a car retires (large = never)
+    start:      None = from the grid; a Start = from the end of lap start.lap. comps[:, :, 0] is then the
+                compound on the car, start_age its tyre age and stops only the stops still to come.
+    crn:        B is crn blocks that share their random draws (see _draws).
     Returns (final cumulative time [B, N], finishing position [B, N]; retired cars ranked last)."""
     B, N = stops.shape[:2]
     n = s.n_laps
-    alive = np.ones((B, N), bool)
+    alive = np.ones((B, N), bool) if start is None else start.alive.copy()
     retire_lap = np.full((B, N), 10 ** 6) if retire_lap is None else retire_lap
     stint = np.zeros((B, N), int)
     comp = comps[:, :, 0].copy()
     age = start_age.astype(float).copy()
-    T = np.zeros((B, N))
-    restart = np.zeros(B, bool)
-    sc_run = np.zeros(B, int)
+    T = np.zeros((B, N)) if start is None else start.T.astype(float).copy()
+    first = 1 if start is None else start.lap + 1
+    sc_run = np.zeros(B, int) if start is None else start.sc_run.copy()
+    restart = np.zeros(B, bool) if start is None else (status[:, first - 1] == 1)
     later_age = np.array([s.later_age[c] for c in range(len(SLICKS))])
     rows = np.arange(B)[:, None]
 
-    for lap in range(1, n + 1):
+    for lap in range(first, n + 1):
         st_l = status[:, lap]
         pitting = (stops == lap).any(2) & alive
-        free = s.base[None, :] + _tyre_cost(s.cost, comp, age) + rng.normal(0, NOISE_SD, (B, N))
+        free = s.base[None, :] + _tyre_cost(s.cost, comp, age) + _draws(rng, (B, N), crn, "normal")
         loss = np.choose(st_l, [s.pit_loss["GREEN"], s.pit_loss["SC"], s.pit_loss["VSC"]])[:, None]
         if lap == 1:
             T = s.lap1[np.arange(N)][None, :].repeat(B, 0) + s.base.min()   # grid order, lap-1 gaps
@@ -141,8 +163,9 @@ def simulate(s, comps, stops, start_age, status, ovt_model, rng, retire_lap=None
             if vsc.any():
                 newT[vsc] = T[vsc] + s.base.min() * VSC_FACTOR + np.where(pitting[vsc], loss[vsc], 0.0)
             if green.any():
+                u = rng.random((int(green.sum()), N - 1)) if crn == 1 else _draws(rng, (B, N - 1), crn, "uniform")[green]
                 newT[green] = _interact(s, T[green], newT[green], free[green], comp[green], age[green],
-                                        pitting[green], alive[green], lap, restart[green], ovt_model, rng)
+                                        pitting[green], alive[green], lap, restart[green], ovt_model, u)
             restart = st_l == 1                       # first green lap after an SC is a restart
             T = newT
         # retirements, tyre ageing and stops (after the lap)
@@ -160,7 +183,7 @@ def simulate(s, comps, stops, start_age, status, ovt_model, rng, retire_lap=None
     return T, pos
 
 
-def _interact(s, T, newT, free, comp, age, pitting, alive, lap, restart, ovt_model, rng):
+def _interact(s, T, newT, free, comp, age, pitting, alive, lap, restart, ovt_model, u):
     """Overtaking and holding up on a green lap, cars processed from the front."""
     B, N = T.shape
     order = np.argsort(np.where(alive, T, np.inf), 1)
@@ -179,7 +202,6 @@ def _interact(s, T, newT, free, comp, age, pitting, alive, lap, restart, ovt_mod
             "prog": lap / s.n_laps, "restart": restart[bi].astype(int), "pos": ki + 2,
             "track_overtake": s.track_overtake, "era26": s.era26})[overtaking.FEATURES]
         prob[bi, ki] = ovt_model.predict_proba(X)[:, 1]
-    u = rng.random((B, N - 1))
     for k in range(1, N):
         ahead, att = Ns[:, k - 1], Ns[:, k]
         attempt = elig[:, k - 1] & (att < ahead + HOLD_GAP)

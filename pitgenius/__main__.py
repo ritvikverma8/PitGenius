@@ -9,6 +9,7 @@
     python -m pitgenius predict <folder>           predict that race -> outputs/upcoming/
     python -m pitgenius auto [--dry-run]           race-weekend automation: does whatever is due (run hourly)
     python -m pitgenius replay <race> [--speed 60] replay a stored race as a lap-by-lap feed (ticker)
+    python -m pitgenius replay <race> --driver VER the live strategy engine's pit call for one car, lap by lap
 
 Options after `pull` or `clean` are passed straight to those steps (use `pull --help` to list them).
 """
@@ -58,6 +59,7 @@ def main(argv=None):
     rp.add_argument("--speed", type=float, default=None, help="race seconds per wall second (default: no waiting)")
     rp.add_argument("--screen", type=int, default=0, metavar="N",
                     help="print the timing screen (order, gaps, tyres, status) every N laps instead of the ticker")
+    rp.add_argument("--driver", default=None, help="driver code or number: print the strategy engine's call each lap")
     args = parser.parse_args(argv)
     if args.command == "store":
         from . import store
@@ -78,7 +80,26 @@ def main(argv=None):
         from .live.feed import ReplayFeed, find_race, ticker
         d = dataset.load()
         r = find_race(d, args.race)
-        if not args.screen:
+        if args.driver:
+            from .live.engine import Engine, context, format_call
+            from .live.state import RaceState
+            races = d.races.set_index("race_order")
+            dr = d.dr[d.dr.race_order == r]
+            hit = dr[(dr.driver_number.astype(str) == args.driver) | (dr.name_acronym.astype(str).str.upper() == args.driver.upper())]
+            if hit.empty:
+                sys.exit(f"driver {args.driver} not in race {r}")
+            drv = int(hit.driver_number.iloc[0])
+            print(f"{races.loc[r, 'year']} {races.loc[r, 'circuit']}: building the pre-race models ...")
+            eng, st = Engine(context(d, r)), RaceState()
+            for m in ReplayFeed(d, r, speed=args.speed):
+                st.update(m)
+                if m.kind == "lap" and m.data["driver_number"] == drv:
+                    call = eng.decide(st, drv)
+                    if call:
+                        print(format_call(call))
+                elif m.kind == "pit" and m.data["driver_number"] == drv and m.data["tyre_change"]:
+                    print(f"     team: pitted at the end of lap {m.data['lap_number']} -> {m.data['compound_after']}")
+        elif not args.screen:
             ticker(ReplayFeed(d, r, speed=args.speed))
         else:
             from .live.state import RaceState, format_snapshot, hmm_params

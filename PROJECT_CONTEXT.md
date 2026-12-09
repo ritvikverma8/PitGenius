@@ -33,7 +33,8 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 14. Re-test replay vs grid | done within step 13: multi-car replay Spearman 0.848 vs grid 0.809 (47 races; 95% CI of the difference above 0) |
 | 5 Project A (**replay only**: no OpenF1 paid tier, decided 2026-12-09) | 15. Replay feed | done: `pitgenius/live/feed.py`, `python -m pitgenius replay <race>` |
 | | 16. Live race state + online HMM | done: `pitgenius/live/state.py`; online SC/VSC macro F1 0.688 (0.724 with one lap of hindsight; offline Viterbi 0.815); `replay <race> --screen N` |
-| | 17-19. Live strategy engine, live view, replay evaluation | not started |
+| | 17. Live strategy engine (search in the multi-car simulator) | done: `pitgenius/live/engine.py`, `replay <race> --driver VER`; ~0.6 s per call; quality of the calls is measured in step 19 |
+| | 18-19. Live view, replay evaluation | not started |
 | | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | planned, later (added 2026-12-09) |
 | 6 Polish | 21. Model cards, README, write-up | not started |
 
@@ -115,7 +116,7 @@ the test reference were updated deliberately in step 11; everything else is stil
 | `metrics/history.jsonl` | metric history (in git) |
 | `models/` | saved model versions + `registry.json` (not in git) |
 | `pitgenius/automation.py`, `scripts/schedule_windows.ps1` | race-weekend automation; hourly Task Scheduler registration |
-| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py`, `test_automation.py`, `test_racesim.py`, `test_feed.py`, `test_state.py` + `reference/` (the notebook's outputs) |
+| `tests/` | `test_backtest.py`, `test_predict.py`, `test_registry.py`, `test_automation.py`, `test_racesim.py`, `test_feed.py`, `test_state.py`, `test_engine.py` + `reference/` (the notebook's outputs) |
 | `website/` | static site; reads `website/data/site_data.js` built from `outputs/` |
 | `coursework/` | notebook-era material: report PDF, guide, graphs, old scripts, legacy FastF1 data, stale outputs |
 | `PitGenius_Models_0_3.ipynb` | coursework notebook (still at the root; it has the algorithm comparisons; no longer needed for outputs) |
@@ -247,6 +248,32 @@ Notes for the next steps:
   are what the strategy engine should use; the estimate is a fallback/check. `snapshot()` (dict) and
   `format_snapshot()` (text timing screen); `tests/test_state.py` (5 tests: final order, stops = tyre
   stops, Montreal late SC official + detected, confirmed one lap later, lead-lap gaps ordered).
+- Step 17: `live/engine.py`. `context(d, r)` builds the pre-race models for race r from earlier races
+  (Model 0b pace, Model 2, Model 4 pit loss, overtaking model, tyre-age caps, safety-car scenarios);
+  `Engine(ctx).decide(state, driver)` is called when the car completes lap L and answers "box at the
+  end of lap L+1 (which tyre) or stay out", with the full option list. Method: every car's present
+  from the race state (cars not yet at lap L projected forward; slow-lap excess of the chosen car
+  added under SC/VSC; a car just after its in-lap still has OUT_SHARE = 0.81 of its pit loss to come:
+  green tyre stops lose +4.3 s on the in-lap and +18.6 s on the out-lap, medians); every other car on
+  its cheapest single-car plan from its own state; the chosen car's candidates (best plan per first-stop
+  lap in the next 15, best box-now per compound, best no-more-stops, best overall) run in the
+  multi-car simulator from lap L (`racesim.Start`) with 40 safety-car scenarios conditioned on now and
+  common random numbers (`simulate(crn=K)`; old random stream kept when crn = 1, so step 13 numbers are
+  unchanged). Call = best expected position; ties (within 0.02) by expected margin to the best other car.
+  Plans: 0-2 more stops, two-compound rule (waived if wet tyres used), every set within the 95th
+  percentile of stint-end tyre age (relaxed if nothing fits), at least 6 laps between future stops.
+  Live pace: lap time - Model 2 tyre cost - field median of that lap, skipping lap 1, in/out-laps,
+  laps started within 1 s of another car, slow laps; median of the last 20 such laps, shrunk to the
+  pre-race pace with k = 5 laps of prior weight. Chosen on 36 dry test races (rest-of-race pace MAE,
+  s/lap): after lap 10 / 20 / 35: pre-race 0.360 / 0.366 / 0.407, updated 0.297 / 0.279 / 0.309.
+  Bugs found while checking: lap 1 treated cars that had not finished lap 1 as retired (no calls on
+  lap 1 now); green-lap projection under a safety car put cars behind ~30 s too early; ties went to
+  "box now" when the car won in every scenario. Seen on replays: Abu Dhabi 2026 Norris box call on laps
+  29-30 (team: 31); Imola 2025 Verstappen: boxing is cheap early in the SC period and costs more as the
+  field bunches. Known limits: other cars' plans inherit the late first-stop bias of Model 2 (teams
+  stop ~8 laps earlier than the plan, step 13), no rival reaction, no red-flag tyre change, no call on
+  wet tyres. `tests/test_engine.py` (9 tests). RaceState now also keeps per-lap tyres, stop in-laps and
+  the lap the current race status began.
 - Step 20 (RL policy) design notes: state = lap, position, gaps ahead/behind, compound, tyre age, stops
   made, SC/VSC status, laps left; actions = stay out / pit for S, M, H; reward = finishing position
   (penalty if the two-compound rule is not met); one learning car, others on the recommended plans;
@@ -257,6 +284,11 @@ Notes for the next steps:
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-09**: Phase 5 step 17 done (live strategy engine).
+  - Commit `4169133` (step 16).
+  - `pitgenius/live/engine.py`; `racesim.simulate(start=, crn=)` and `racesim.Start`; `replay --driver`;
+    `tests/test_engine.py`; RaceState per-lap tyres, stop in-laps, status start lap.
 
 - **2026-12-09**: Phase 5 step 16 done (live race state + online safety-car HMM).
   - Commit `1bd4060` (step 15).

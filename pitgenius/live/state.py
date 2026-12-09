@@ -58,11 +58,12 @@ class OnlineHMM:
 
 class Car:
     __slots__ = ("number", "driver", "team", "grid", "laps", "crossings", "last_lap", "compound", "tyre_age",
-                 "stint", "stops", "compounds_used", "in_pit", "retired", "lap_times")
+                 "stint", "stops", "compounds_used", "in_pit", "retired", "lap_times", "lap_tyre", "pit_laps")
 
     def __init__(self, number, driver, team, grid):
         self.number, self.driver, self.team, self.grid = number, driver, team, grid
         self.laps, self.crossings, self.lap_times = 0, {}, {}
+        self.lap_tyre, self.pit_laps = {}, []          # lap -> (compound, tyre age); in-laps of tyre stops
         self.last_lap = self.compound = self.tyre_age = self.stint = None
         self.stops, self.compounds_used, self.in_pit, self.retired = 0, [], False, False
 
@@ -71,6 +72,7 @@ class RaceState:
     def __init__(self, hmm_params=None):
         self.info, self.cars, self.t = {}, {}, None
         self.official = "GREEN"
+        self.status_lap = 0                         # leader's laps when the current official status began
         self.hmm = OnlineHMM(*hmm_params) if hmm_params is not None else None
         self.estimate, self.estimate_probs = "GREEN", None
         self.summarised = 1                         # laps summarised for the HMM (lap 1 is skipped)
@@ -94,6 +96,7 @@ class RaceState:
                 c.lap_times[x["lap_number"]] = x["lap_duration"]
             if x["compound"] is not None:
                 c.compound, c.tyre_age, c.stint = x["compound"], x["tyre_age"], x["stint_number"]
+                c.lap_tyre[x["lap_number"]] = (x["compound"], x["tyre_age"])
                 if not c.compounds_used or c.compounds_used[-1] != x["compound"]:
                     c.compounds_used.append(x["compound"])
             c.in_pit = bool(x["is_pit_in_lap"])
@@ -103,13 +106,17 @@ class RaceState:
             c.in_pit = False
             if x["tyre_change"]:
                 c.stops += 1
+                c.pit_laps.append(x["lap_number"])
                 if x["compound_after"]:
                     c.compound, c.tyre_age = x["compound_after"], 0.0
                     if c.compounds_used[-1:] != [x["compound_after"]]:
                         c.compounds_used.append(x["compound_after"])
         elif m.kind == "race_control":
             ev = x["event"]
-            self.official = {"SC_DEPLOYED": "SC", "VSC_DEPLOYED": "VSC", "RED_FLAG": "RED"}.get(ev, "GREEN")
+            new = {"SC_DEPLOYED": "SC", "VSC_DEPLOYED": "VSC", "RED_FLAG": "RED"}.get(ev, "GREEN")
+            if new != self.official:
+                self.status_lap = max((c.laps for c in self.cars.values()), default=0)
+            self.official = new
         elif m.kind == "retirement":
             self._car(x["driver_number"]).retired = True
             self._summarise_laps()

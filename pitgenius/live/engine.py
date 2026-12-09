@@ -1,0 +1,382 @@
+"""Live strategy engine (step 17): pit-stop calls during a replayed race, by search.
+
+When the chosen car completes lap L, the engine answers "box at the end of this lap (and for which
+tyre), or stay out?":
+  1. Every car's present is read from the race state (racesim.Start): time at the line, tyre and age,
+     stops made, compounds used; cars not yet at lap L are projected forward with their expected
+     lap times, a car seen just after its in-lap still has OUT_SHARE of its pit loss to come.
+  2. Pace: pre-race pace (Model 0b) updated with the car's recent laps (lap time minus Model 2 tyre
+     cost minus the field median of that lap; laps in traffic, in/out-laps and slow laps skipped),
+     shrunk towards the pre-race value with PACE_K laps of prior weight.
+  3. Rest-of-race safety cars: the pre-race scenarios (simulator.sample_status) after lap L; a
+     period running now continues for a length drawn from earlier periods that lasted at least as long.
+  4. Plans: every way to finish from here with 0, 1 or 2 more stops that meets the two-compound rule
+     and keeps each set within the longest usual tyre age (95th percentile, earlier races), costed
+     for one car alone (tyre cost + expected pit loss on that lap). Every other car is given its
+     best such plan. The chosen car's candidates: the best plan for each first-stop lap in the next
+     HORIZON laps, the best "box now" plan per compound, the best no-more-stops plan and the best
+     plan overall.
+  5. Each candidate is run in the multi-car simulator from lap L against the same N_SCEN scenarios
+     and the same random draws (common random numbers); the call is the candidate with the best
+     expected finishing position (ties: the shorter expected race time).
+Not modelled: rivals reacting to the chosen car's call, red-flag tyre changes, wet tyres (no call).
+"""
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+
+from .. import dataset, racesim, simulator
+from ..config import COMP_CODE, COMP_LETTER, SEED, SLICKS
+from ..models import degradation, overtaking, pace, pitloss
+
+OUT_SHARE = 0.81        # share of the pit loss on the out-lap (green tyre stops: in-lap +4.3 s, out-lap +18.6 s)
+N_SCEN = 40
+HORIZON = 15            # first-stop laps tried by the chosen car: the next HORIZON laps
+PACE_WINDOW, PACE_K = 20, 5.0     # chosen on 36 dry test races (see PROJECT_CONTEXT, step 17)
+TRAFFIC_GAP = 1.0       # s, laps started this close behind another car are not used for pace
+MIN_GAP = simulator.MIN_STINT    # laps between two stops still to come
+SLOW_LAP = 2.0          # s, a lap of the chosen car this much slower than expected counts as slowed for everyone
+TIE = 0.02              # expected positions closer than this are a tie
+STATUS_CODE = {"GREEN": 0, "SC": 1, "VSC": 2}
+
+
+@dataclass
+class Context:
+    """Everything about race r the engine needs, from races before r only (pre-race models)."""
+    r: int
+    s: racesim.Setup
+    ovt: object
+    cap: dict                 # compound -> longest usual tyre age (laps)
+    cum: dict                 # compound -> cumulative tyre cost (s) by age, 0..max
+    status_pool: np.ndarray   # [N_SCEN, n_laps + 2] pre-race safety-car scenarios
+    lengths: dict             # "SC" / "VSC" -> lengths (laps) of earlier periods
+    later_age: dict           # compound -> tyre age at the start of a later stint
+    drivers: dict = field(default_factory=dict)    # driver number -> index in s.drivers
+
+
+def context(d, r):
+    if "track_prior" not in d.dr.columns:
+        dataset.add_features(d)
+    if "pace_pred" not in d.dr.columns:
+        pace.add_predictions(d)
+    rw = d.races[d.races.race_order == r].iloc[0]
+    st = pitloss.build_stops(d)
+    m2 = degradation.fit(d.cl[d.cl.race_order < r])
+    ages = simulator.tyre_ages(d, r)
+    s = racesim.setup(d, r, m2, st, ages)
+    pairs = overtaking.build_pairs(d, pitloss.lap_durations(d), d.dr.set_index(["race_session_key", "driver_number"]))
+    tr = pairs[pairs.race_order < r]
+    ovt = overtaking.make_model().fit(tr[overtaking.FEATURES], tr.passed)
+
+    prior = d.laps[(d.laps.race_order < r) & d.laps.compound.isin(SLICKS) & d.laps.tyre_age.notna()]
+    end_age = prior.groupby(["race_session_key", "driver_number", "stint_number"]).agg(c=("compound", "first"), a=("tyre_age", "max"))
+    cap = end_age.groupby("c").a.quantile(0.95).to_dict()
+    cum = {c: np.concatenate([[0.0], np.cumsum(s.cost[COMP_CODE[c]])]) for c in SLICKS}
+    status, _ = simulator.sample_status(d, r, int(rw.circuit_key), s.n_laps, N_SCEN, np.random.default_rng(SEED + r))
+    ev = d.events[(d.events.race_order < r) & d.events.lap_start.notna() & d.events.lap_end.notna()]
+    lengths = {k: (g.lap_end - g.lap_start + 1).clip(1, 8).to_numpy(int) for k, g in ev.groupby("kind")}
+    return Context(r=r, s=s, ovt=ovt, cap=cap, cum=cum, status_pool=status, lengths=lengths,
+                   later_age={c: s.later_age[COMP_CODE[c]] for c in SLICKS},
+                   drivers={int(n): i for i, n in enumerate(s.drivers)})
+
+
+# ------------------------------------------------------------------ single-car plans
+
+def _tyre(ctx, c, a0, k):
+    """Tyre cost (s) of k more laps on compound c starting at age a0 (arrays allowed)."""
+    g = np.arange(len(ctx.cum[c]))
+    return np.interp(a0 + k, g, ctx.cum[c]) - np.interp(a0, g, ctx.cum[c])
+
+
+def plan_options(ctx, comp0, age0, used, L, eloss, relax=False):
+    """Ways to finish the race from the end of lap L on compound comp0 at age age0 (laps done on it).
+    eloss[p]: expected pit loss for a stop at the end of lap p. Returns a list of
+    (cost s, stops tuple, new compounds tuple), cheapest first."""
+    n = ctx.s.n_laps
+    cap = {c: np.inf for c in SLICKS} if relax else ctx.cap
+    rule = lambda new: len(set(used) | {comp0} | set(new)) >= 2
+    out = []
+    R = n - L
+    if rule(()) and age0 + R <= cap[comp0]:
+        out.append((float(_tyre(ctx, comp0, age0, R)), (), ()))
+    p = np.arange(L + 1, n)
+    if len(p):
+        first = _tyre(ctx, comp0, age0, p - L) + eloss[p]
+        ok0 = age0 + (p - L) <= cap[comp0]
+        for c1 in SLICKS:
+            a1 = ctx.later_age[c1]
+            if rule((c1,)):
+                cost = first + _tyre(ctx, c1, a1, n - p)
+                ok = ok0 & (a1 + n - p <= cap[c1])
+                out += [(float(cost[i]), (int(p[i]),), (c1,)) for i in np.nonzero(ok)[0]]
+            P1, P2 = np.meshgrid(p, p, indexing="ij")
+            for c2 in SLICKS:
+                if not rule((c1, c2)):
+                    continue
+                a2 = ctx.later_age[c2]
+                cost = (first[:, None] + _tyre(ctx, c1, a1, P2 - P1) + eloss[P2] + _tyre(ctx, c2, a2, n - P2))
+                ok = (ok0[:, None] & (P2 - P1 >= MIN_GAP) & (a1 + P2 - P1 <= cap[c1]) & (a2 + n - P2 <= cap[c2]))
+                cost = np.where(ok, cost, np.inf)
+                j = cost.argmin(1)
+                for i in np.nonzero(np.isfinite(cost[np.arange(len(p)), j]))[0]:
+                    out.append((float(cost[i, j[i]]), (int(p[i]), int(p[j[i]])), (c1, c2)))
+    if not out and not relax:
+        return plan_options(ctx, comp0, age0, used, L, eloss, relax=True)
+    return sorted(out, key=lambda o: o[0])
+
+
+# ------------------------------------------------------------------ the present, from the race state
+
+def future_status(ctx, L, official, elapsed, rng):
+    """[N_SCEN, n_laps + 2] lap status: laps after L from the pre-race scenarios, conditioned on now."""
+    status = ctx.status_pool.copy()
+    code = STATUS_CODE.get(official, 0)
+    for i in range(len(status)):
+        if status[i, L] != 0:                      # a sampled period running at L is replaced by the real now
+            j = L + 1
+            while j < status.shape[1] and status[i, j] == status[i, L]:
+                status[i, j] = 0
+                j += 1
+    status[:, :L + 1] = 0
+    status[:, L] = code
+    if code:
+        lens = ctx.lengths.get(official, np.array([2]))
+        longer = lens[lens > elapsed]
+        draws = rng.choice(longer if len(longer) else np.array([elapsed + 1]), len(status))
+        for i, k in enumerate(draws):
+            status[i, L + 1:L + 1 + int(k) - elapsed] = code
+    return status
+
+
+def pace_rows(ctx, state):
+    """Usable laps so far: (drv, lap, adj) with adj = lap time - tyre cost - that lap's field median (s).
+    Skipped: lap 1, in/out-laps, laps started within TRAFFIC_GAP of the car ahead, non-slick laps,
+    slow laps (field median over 7% above the fastest lap's), |adj| >= 3 s."""
+    s = ctx.s
+    crossings = {}
+    for c in state.cars.values():
+        for lap, t in c.crossings.items():
+            crossings.setdefault(lap, []).append(t)
+    for lap in crossings:
+        crossings[lap].sort()
+    rows = []
+    for c in state.cars.values():
+        if c.number not in ctx.drivers:
+            continue
+        pits = set(c.pit_laps)
+        for lap, t in c.lap_times.items():
+            tyre = c.lap_tyre.get(lap)
+            if lap < 2 or lap in pits or (lap - 1) in pits or tyre is None or tyre[0] not in SLICKS or tyre[1] is None:
+                continue
+            start = c.crossings.get(lap - 1)
+            if start is not None:
+                ahead = [x for x in crossings.get(lap - 1, []) if x < start]
+                if ahead and (start - ahead[-1]).total_seconds() < TRAFFIC_GAP:
+                    continue
+            cost = racesim._tyre_cost(s.cost, np.array([COMP_CODE[tyre[0]]]), np.array([float(tyre[1])]))[0]
+            rows.append((c.number, lap, t - cost))
+    df = pd.DataFrame(rows, columns=["drv", "lap", "res"])
+    if df.empty:
+        return df.assign(adj=[])
+    med = df.groupby("lap").res.transform("median")
+    fast = df.groupby("lap").res.median()
+    df["adj"] = df.res - med
+    return df[(df.lap.map(fast) < fast.min() * 1.07) & (df.adj.abs() < 3.0)]
+
+
+def live_pace(ctx, state, k=None, window=None, rows=None):
+    """Free-air base lap (s) per car (s.drivers order): pre-race value updated with recent laps,
+    shrunk towards it with k laps of prior weight. Returns (base, {driver: change in s/lap})."""
+    s = ctx.s
+    k = PACE_K if k is None else k
+    window = PACE_WINDOW if window is None else window
+    df = pace_rows(ctx, state) if rows is None else rows
+    base = s.base.copy()
+    if df.empty:
+        return base, {}
+    prior_rel = base - np.median(base)
+    obs = {}
+    for drv, g in df.sort_values("lap").groupby("drv"):
+        g = g.tail(window)
+        i = ctx.drivers[int(drv)]
+        w = len(g) / (len(g) + k)
+        new_rel = prior_rel[i] + w * (g.adj.median() - prior_rel[i])
+        obs[int(drv)] = round(float(new_rel - prior_rel[i]), 3)
+        base[i] = np.median(s.base) + new_rel
+    return base, obs
+
+
+def _lap_time(ctx, base_i, comp, age):
+    return base_i + racesim._tyre_cost(ctx.s.cost, np.array([COMP_CODE[comp]]), np.array([float(age)]))[0]
+
+
+class Engine:
+    def __init__(self, ctx, n_scen=N_SCEN, horizon=HORIZON, seed=SEED):
+        self.ctx, self.n_scen, self.horizon, self.seed = ctx, n_scen, horizon, seed
+
+    def _present(self, state, L, base, eloss, loss_now):
+        """Per car (s.drivers order): T at the end of lap L, tyre and age then, compounds used,
+        fixed stops already known after L, and the plan from its own present."""
+        ctx, s = self.ctx, self.ctx.s
+        n = s.n_laps
+        me = state.cars[self.driver]
+        ref = me.crossings[L]
+        i_me = ctx.drivers[self.driver]
+        # slow-lap excess (safety car, VSC) on each lap, from the chosen car's own laps: added when projecting others
+        excess = {}
+        for lap, t in me.lap_times.items():
+            tyre = me.lap_tyre.get(lap)
+            if tyre and tyre[0] in SLICKS and tyre[1] is not None:
+                excess[lap] = max(t - _lap_time(ctx, base[i_me], tyre[0], tyre[1]), 0.0)
+        cars = []
+        for i, drv in enumerate(s.drivers):
+            c = state.cars.get(int(drv))
+            if c is None or c.retired or c.laps == 0 or c.compound not in SLICKS:
+                cars.append(None if c is None or c.retired or c.laps == 0 else "wet")
+                continue
+            k = c.laps
+            in_lane = c.in_pit and (k not in c.pit_laps)
+            # own present at lap k: tyre after lap k (a stop at the end of lap k already applied)
+            used = [x for x in c.compounds_used if x in SLICKS]
+            fixed = []                          # stops still to apply in the simulation: (lap, compound)
+            if in_lane:                         # compound not known yet: the car's best plan pitting now
+                comp_k, age_k = c.lap_tyre.get(k, (c.compound, c.tyre_age))
+                opts = [o for o in plan_options(ctx, comp_k, (age_k or 0) + 1, used, k - 1, eloss) if o[1][:1] == (k,)]
+                newc = opts[0][2][0] if opts else ("HARD" if comp_k != "HARD" else "MEDIUM")
+                comp, age = newc, ctx.later_age[newc]
+                used = used + [newc]
+            else:
+                comp, age = c.compound, float(c.tyre_age or 0) + (0 if k in c.pit_laps else 1)
+            pitted_at_k = in_lane or (k in c.pit_laps)
+            plan = plan_options(ctx, comp, age, used, k, eloss)
+            best = plan[0] if plan else (0.0, (), ())
+            if k >= L:
+                T = (c.crossings[L] - ref).total_seconds()
+                tyre_L = c.lap_tyre.get(L, (comp, age))
+                comp_L, age_L = tyre_L[0], float(tyre_L[1] or 0) + 1
+                for p in sorted(x for x in c.pit_laps if x > L):
+                    fixed.append((p, c.lap_tyre.get(p + 1, (c.compound,))[0]))
+                if in_lane and k > L:
+                    fixed.append((k, comp))
+                if L in c.pit_laps or (in_lane and k == L):
+                    comp_L = comp if k == L else c.lap_tyre.get(L + 1, (comp,))[0]
+                    age_L = ctx.later_age.get(comp_L, 0.0)
+                    T += OUT_SHARE * loss_now
+                if comp_L not in SLICKS:
+                    cars.append("wet")
+                    continue
+                stops = [p for p, _ in fixed] + list(best[1])
+                comps = [comp_L] + [x for _, x in fixed] + list(best[2])
+            else:                               # not yet at lap L: project forward
+                T = (c.crossings[k] - ref).total_seconds() + (OUT_SHARE * loss_now if pitted_at_k else 0.0)
+                stops_, comps_ = list(best[1]), list(best[2])
+                for lap in range(k + 1, L + 1):
+                    slow = excess.get(lap, 0.0)
+                    T += _lap_time(ctx, base[i], comp, age) + (slow if slow > SLOW_LAP else 0.0)
+                    age += 1
+                    if stops_ and stops_[0] == lap:
+                        T += loss_now
+                        stops_.pop(0)
+                        comp = comps_.pop(0)
+                        age = ctx.later_age[comp]
+                comp_L, age_L = comp, age
+                stops, comps = stops_, [comp_L] + comps_
+            cars.append({"T": T, "comp": comp_L, "age": age_L, "stops": stops, "comps": comps,
+                         "used": sorted(set(used) | {comp_L}), "k": k})
+        return cars
+
+    def decide(self, state, driver):
+        """Call for `driver`, who has just completed lap L = its laps. None if no call can be made."""
+        ctx, s = self.ctx, self.ctx.s
+        self.driver = driver
+        me = state.cars[driver]
+        L, n = me.laps, s.n_laps
+        if me.retired or L < 2 or L >= n - 1 or me.compound not in SLICKS or state.official == "RED" or me.in_pit:
+            return None
+        rng = np.random.default_rng(self.seed + ctx.r * 1000 + L)
+        elapsed = max(L - state.status_lap, 0) if state.official in ("SC", "VSC") else 0
+        status = future_status(ctx, L, state.official, elapsed, rng)
+        loss_tab = np.array([s.pit_loss["GREEN"], s.pit_loss["SC"], s.pit_loss["VSC"]])
+        eloss = loss_tab[status].mean(0)
+        loss_now = float(loss_tab[STATUS_CODE.get(state.official, 0)])
+        base, pace_adj = live_pace(ctx, state)
+        cars = self._present(state, L, base, eloss, loss_now)
+        i_me = ctx.drivers[driver]
+        mine = cars[i_me]
+        if not isinstance(mine, dict):
+            return None
+
+        # candidates for the chosen car
+        opts = plan_options(ctx, mine["comp"], mine["age"], mine["used"], L, eloss)
+        cands = {}
+        add = lambda o: cands.setdefault((o[1], o[2]), o)
+        for p in range(L + 1, min(L + self.horizon, n - 1) + 1):
+            o = next((o for o in opts if o[1][:1] == (p,)), None)
+            if o:
+                add(o)
+        for c1 in SLICKS:
+            o = next((o for o in opts if o[1][:1] == (L + 1,) and o[2][0] == c1), None)
+            if o:
+                add(o)
+        o = next((o for o in opts if not o[1]), None)
+        if o:
+            add(o)
+        if opts:
+            add(opts[0])
+        cands = list(cands.values())
+        if not cands:
+            return None
+
+        # multi-car simulation from the end of lap L
+        K, S, N = len(cands), len(status), len(s.drivers)
+        B = K * S
+        comps = np.full((N, racesim.MAX_STOPS + 1), -1)
+        stops = np.full((N, racesim.MAX_STOPS), -1)
+        T0, age0, alive = np.zeros(N), np.zeros(N), np.zeros(N, bool)
+        for i, c in enumerate(cars):
+            if not isinstance(c, dict):
+                continue
+            alive[i] = True
+            T0[i], age0[i] = c["T"], c["age"]
+            cc = [COMP_CODE[x] for x in c["comps"]][:racesim.MAX_STOPS + 1]
+            comps[i, :len(cc)] = cc
+            ss = c["stops"][:racesim.MAX_STOPS]
+            stops[i, :len(ss)] = ss
+        C = np.tile(comps, (B, 1, 1))
+        P = np.tile(stops, (B, 1, 1))
+        for k, (_, st_, cs) in enumerate(cands):
+            C[k * S:(k + 1) * S, i_me, :] = -1
+            C[k * S:(k + 1) * S, i_me, :1 + len(cs)] = [COMP_CODE[mine["comp"]]] + [COMP_CODE[x] for x in cs]
+            P[k * S:(k + 1) * S, i_me, :] = -1
+            P[k * S:(k + 1) * S, i_me, :len(st_)] = st_
+        sc_run = np.full(B, elapsed if state.official == "SC" else 0)
+        start = racesim.Start(lap=L, T=np.tile(T0, (B, 1)), alive=np.tile(alive, (B, 1)), sc_run=sc_run)
+        s_live = racesim.Setup(**{**s.__dict__, "base": base})
+        Tf, pos = racesim.simulate(s_live, C, P, np.tile(age0, (B, 1)), np.tile(status, (K, 1)), ctx.ovt,
+                                   np.random.default_rng(self.seed + ctx.r), start=start, crn=K)
+        exp_pos = pos[:, i_me].reshape(K, S).mean(1)
+        others = np.delete(np.where(np.isfinite(Tf), Tf, np.nan), i_me, axis=1)
+        exp_t = (Tf[:, i_me] - np.nanmin(others, 1)).reshape(K, S).mean(1)     # margin to the best other car
+        order = sorted(range(K), key=lambda k: (round(exp_pos[k] / TIE), exp_t[k]))
+        label = lambda st_, cs: " ".join(f"L{p}->{COMP_LETTER[c]}" for p, c in zip(st_, cs)) or "no more stops"
+        options = [{"stops": list(cands[k][1]), "compounds": list(cands[k][2]), "plan": label(cands[k][1], cands[k][2]),
+                    "expected_position": float(exp_pos[k]), "expected_margin_s": float(exp_t[k]),
+                    "single_car_cost": float(cands[k][0])} for k in order]
+        best = options[0]
+        box = bool(best["stops"]) and best["stops"][0] == L + 1
+        box_opts = [o for o in options if o["stops"][:1] == [L + 1]]
+        stay_opts = [o for o in options if o["stops"][:1] != [L + 1]]
+        pos_now = [c.number for c in state.order()].index(driver) + 1
+        return {"lap": L, "driver": me.driver, "driver_number": driver, "position": pos_now,
+                "compound": mine["comp"], "tyre_age": mine["age"], "status": state.official,
+                "call": f"BOX -> {COMP_LETTER[best['compounds'][0]]}" if box else "STAY OUT",
+                "plan": best["plan"], "expected_position": best["expected_position"],
+                "box_now": box_opts[0] if box_opts else None, "stay_out": stay_opts[0] if stay_opts else None,
+                "options": options, "pace_adjustment": pace_adj.get(driver)}
+
+
+def format_call(c):
+    fmt = lambda o: "-" if o is None else f"P{o['expected_position']:.2f} ({o['plan']})"
+    return (f"L{c['lap']:>2} P{c['position']:<2} {COMP_LETTER.get(c['compound'], '?')}{int(c['tyre_age']):<2} {c['status']:<5} "
+            f"{c['call']:<10} plan {c['plan']:<22} | box now {fmt(c['box_now'])} | stay out {fmt(c['stay_out'])}")
