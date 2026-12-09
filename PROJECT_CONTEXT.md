@@ -29,10 +29,11 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 10. Deploy | not decided (local only for now) |
 | 4 Fix weaknesses | 11. Start-tyre / compound-order term | done: learned start cost per compound (logit on top-10 start choices, walk-forward); compound order 0.056 -> 0.333 (= historical baseline) |
 | | 12. Tyre-set availability | done in aggregate form: learned stint starting tyre ages (first vs later stint, per compound); per-driver set tracking deferred to step 13 |
-| | 13. Multi-car simulator (overtaking model + Model 3) | not started |
-| | 14. Re-test replay vs grid | not started |
-| 5 Project A | 15-19. Live client + replay mode, live state + HMM, live strategy engine, live view, replay evaluation | not started |
-| 6 Polish | 20. Model cards, README, write-up | not started |
+| | 13. Multi-car simulator (overtaking model + Model 3) | done: `racesim.py`; multi-car replay beats the grid (0.848 vs 0.809); as a pre-race forecast it adds nothing to Model 0a, so Model 3 is not needed; undercut explains only ~2 of the ~8 laps of late first-stop bias |
+| | 14. Re-test replay vs grid | done within step 13: multi-car replay Spearman 0.848 vs grid 0.809 (47 races; 95% CI of the difference above 0) |
+| 5 Project A | 15-19. Live client + replay mode, live state + HMM, live strategy engine, live view, replay evaluation | not started; **replay only** (user will not buy the OpenF1 paid tier, 2026-12-09) |
+| | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | planned, later (added 2026-12-09) |
+| 6 Polish | 21. Model cards, README, write-up | not started |
 
 Deadline set by user: basic website (everything except Phase 5) wanted by Tue 8 Dec 2026;
 agreed realistic scope was the local website first, then Phase 1.
@@ -52,7 +53,8 @@ the test reference were updated deliberately in step 11; everything else is stil
 | 2 degradation (poly d=2, per-track terms in fit) | lap-shape MAE s | 0.535 | per-compound slope 0.836 |
 | Strategy backtest | stop count / first-stop error | 0.636 / 7.65 laps (step 11: 0.636 / 8.02; step 12: 0.667 / 8.92) | historical 0.545 / 6.63 |
 | Strategy backtest | compounds used / compound order | 0.697 / 0.030 (step 11: 0.667 / 0.364; step 12: 0.788 / 0.515) | historical 0.727 / 0.364 |
-| Replay | Spearman (structural engine) | 0.576 | grid 0.785 |
+| Replay | Spearman (structural engine) | 0.576 (0.561 after step 13's drive-through fix) | grid 0.785 |
+| Replay, multi-car (step 13) | Spearman / position MAE, all classified finishers | 0.846 / 1.93 | grid 0.811 / 2.58 |
 | Overtaking (gradient boosting) | PR-AUC / ROC AUC | 0.525 / 0.905 | gap bins 0.235 / 0.824 |
 | HMM safety-car detection (Viterbi) | macro F1 | 0.812 | threshold rule 0.569 |
 
@@ -101,7 +103,8 @@ the test reference were updated deliberately in step 11; everything else is stil
 | `pitgenius/common.py` | decay weights, model fitting, Ridge pipeline, Spearman, race-level bootstrap, position scoring |
 | `pitgenius/dataset.py` | loads cleaned tables (Parquet if fresh, else CSV) and builds all pre-race features |
 | `pitgenius/models/` | `finishing` (0a), `pace` (0b), `dnf` (0c), `pitloss` (4), `degradation` (2), `laptime` (1), `position` (3), `overtaking`, `safety_car` (HMM) |
-| `pitgenius/simulator.py` | strategy optimiser, strategy backtest, replay check |
+| `pitgenius/simulator.py` | strategy optimiser, strategy backtest, single-car replay |
+| `pitgenius/racesim.py` | multi-car race simulator (traffic, overtaking, safety cars), multi-car replay |
 | `pitgenius/pipeline.py` | `run_backtest()`: runs everything in the notebook's order |
 | `pitgenius/outputs.py` | writes `outputs/predictions/*.json` and `outputs/results_summary.json` |
 | `pitgenius/ingest/` | `pull.py` (was `openF1_dataPull.py`), `clean.py` (was `openf1_cleaning.py`) |
@@ -184,10 +187,57 @@ Notes for the next steps:
   traffic in a single-car simulator -> to address in step 13. Adopted because the tyre model is
   more realistic and 3 of 4 checks improve. Per-driver set tracking would need FP3, qualifying and
   sprint stints (not pulled; ~280 calls) and only helps once plans are per driver (step 13).
+- Step 13: `pitgenius/racesim.py`, multi-car lap-by-lap simulator, vectorised over scenarios. Free-air lap =
+  pole x track prior x (1 + pace/100) + Model 2 tyre cost + pit loss + noise (0.3 s). Green laps: cars
+  within 3 s that would catch the car ahead pass with the overtaking model's probability, else are held
+  0.2 s behind; two cars pitting on the same lap queue. SC: same slow lap, gaps kept for 2 laps, then
+  halved towards 1 s per lap (measured: gaps barely change for 2-3 SC laps); VSC: equal slow lap.
+  Lap 1 from the grid with median lap-1 gaps (earlier races). Constants measured from data (SC lap
+  x1.45, VSC x1.24). Not modelled: blue flags, lap-1 incidents, team orders, opportunistic SC stops.
+  - Drive-through fix (`dataset._tyre_stops`, column `pits.tyre_stop`): 238 of 2434 pit entries were
+    not tyre stops (SC led through the pit lane, e.g. Montreal 2025 laps 66-69, Monaco/Baku 2026;
+    drive-through penalties). Detected as same compound + rising tyre age across the pit lap (OpenF1
+    starts the new stint on the in-lap or out-lap, so both boundaries are checked). Used by pit loss,
+    the top-10 "actual" strategies and both replays. Effect (47 races): stop count 0.639 -> 0.667,
+    first-stop error 9.03 -> 9.01; historical baseline stop count 0.528 -> 0.556.
+  - Pit-table `lap_number` p = the in-lap: the car pits at the end of lap p (the simulator's convention).
+  - Multi-car replay (real strategies, safety cars and retirements; pre-race pace; from the grid):
+    47 races Spearman 0.848 vs grid 0.809, position MAE ~1.9 vs ~2.6. Bugs found on the way: phantom
+    stops (above) and instant SC bunching (made the "cheap stop under SC" impossible; Silverstone 2026).
+  - Pre-race forecast (all cars on the recommended plan, 100 SC scenarios): alone MAE 2.73 vs grid 2.89;
+    added to Model 0a as a feature: 2.203 vs 2.204 (CI +-0.02) -> not used; Model 0a stays the headline
+    and Model 3 is no longer needed (code still in place; tidy in Phase 6).
+  - Best-response first stop (each top-10 car tries its first stop at -12..+6 laps around the plan,
+    others on the plan): moves stops ~2 laps earlier, first-stop error 9.0 -> 8.0 laps (historical 6.5),
+    expected gain 0.12 places. Teams stop ~8 laps earlier than the plan, so the undercut is a small part;
+    the rest is likely Model 2 underestimating early-stint wear or team caution. Not wired into outputs
+    (adds ~2 min per backtest); `racesim.best_first_stop` kept for Phase 5's live strategy engine.
+  - `simulator.sample_status` extracted from `recommend` (identical draws, checked).
+  - Backtest now ~75-90 s (multi-car replay +16 s). Website Method page: replay card shows the
+    multi-car replay; the race count is data-driven.
+- Project A without the paid tier (decided 2026-12-09): OpenF1 data is locked from 30 min before to
+  30 min after a session on the free tier, so Project A is built as a replay system on stored races
+  (same interface a live feed would use, so a live source could be added later). F1's own live-timing
+  stream (used by FastF1) is free but unofficial with unclear terms: not used unless the user decides so.
+- Step 20 (RL policy) design notes: state = lap, position, gaps ahead/behind, compound, tyre age, stops
+  made, SC/VSC status, laps left; actions = stay out / pit for S, M, H; reward = finishing position
+  (penalty if the two-compound rule is not met); one learning car, others on the recommended plans;
+  start with fitted Q-iteration using gradient boosting (no new libraries). Fix the first-stop bias
+  first, or the agent will learn the simulator's flaw. Compare with the search-based engine (step 17)
+  and with team decisions in the replay evaluation (step 19).
 - `.gitignore` had `models/`, which also matched `pitgenius/models/`: the model code was missing from
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-09**: Plan: no OpenF1 paid tier, Phase 5 as replay; RL pit-stop policy added as step 20
+  (to be done later); polish renumbered to step 21.
+
+- **2026-12-08**: Phase 4 steps 13 and 14 done (multi-car simulator; replay re-test).
+  - Commit `dcf1c89` (step 12).
+  - `racesim.py`, drive-through fix, multi-car replay in the backtest and metric history,
+    `tests/test_racesim.py` (5 rule tests); reference strategy/replay parts updated (driver predictions
+    unchanged); 32 tests pass. Retrained: version `r071-20261208T112949`.
 
 - **2026-12-08**: Phase 4 step 12 done (learned tyre starting ages).
   - Commit `6324f70` (step 11).

@@ -324,7 +324,7 @@
     const deg = row("t3_degradation", "Polynomial d=2", "model"), degB = row("t3_degradation", "Per-compound slope (baseline)", "model");
     const ot = row("overtaking", "Gradient boosting", "model"), otB = row("overtaking", "Gap-bin rate (baseline)", "model");
     const hmm = row("safety_car_hmm", "HMM, Viterbi", "method"), hmmB = row("safety_car_hmm", "Threshold rule (baseline)", "method");
-    const rep = row("replay", "Model 2 structural", "engine"), repB = row("replay", "Grid order (no simulation)", "engine");
+    const rep = row("replay", "Multi-car simulator", "engine"), repB = row("replay", "Grid order (all classified finishers)", "engine");
     const stops = row("strategy_backtest", "stop count matches top-10 mode"), first = row("strategy_backtest", "first-stop lap error (laps)");
 
     const card = (title, what, algo, result, base, verdict, cls) => `<div class="card model-card">
@@ -336,12 +336,13 @@
         <p class="lead">Ten models, each tested the same way: predict a race using only earlier races, then compare with what happened
         and with a simple baseline.</p></div>
       <div class="prose">
-        <p><strong>Data.</strong> 68 races from 2024 to 2026 from the public OpenF1 API: grid, qualifying, practice, every lap,
+        <p><strong>Data.</strong> ${DATA.overall.all_races} races from ${DATA.overall.first_year} to ${DATA.overall.last_year} from the public OpenF1 API: grid, qualifying, practice, every lap,
         every pit stop and every safety car. The test window is the ${S.test_races} races from the 2025 Australian Grand Prix on.</p>
         <p><strong>Walk-forward testing.</strong> To predict a race, every model and every feature is rebuilt from earlier races only,
         so nothing from the future leaks in. Uncertainty is measured by resampling whole races (bootstrap).</p>
-        <p><strong>Honest limits.</strong> The strategy simulator runs each car alone in clean air, so it compares strategies well but
-        does not predict the finishing order (that is the finishing-position model's job). There is no ground-truth optimal strategy:
+        <p><strong>Honest limits.</strong> The strategy recommendation runs one car in clean air; a separate multi-car simulator
+        (traffic and overtaking) checks the race order. Given the real strategies it orders finishers better than the grid, but as a
+        pre-race forecast it adds nothing to the finishing-position model, which stays the headline prediction. There is no ground-truth optimal strategy:
         recommendations are compared with what teams actually did. Because it cannot see the start or traffic, it also adds a
         learned cost for the starting tyre (from which tyres the top 10 started on in earlier races): without it, it started
         most races on Hards, while teams almost always start on Mediums.</p>
@@ -360,8 +361,8 @@
           `${fmt(deg["MAE (s)"], 3)} s`, `naive slope: ${fmt(degB["MAE (s)"], 3)} s`, "works", "good")}
         ${card("Pit strategy", "Tests every 1- and 2-stop plan over 400 safety-car scenarios, plus a learned starting-tyre cost.", "Monte Carlo simulation",
           `stop count ${pct(stops.simulator)}`, `historical: ${pct(stops["historical baseline"])}; first stop ±${fmt(first.simulator, 1)} laps`, "mixed", "mixed")}
-        ${card("Race replay", "Rebuilds real races with real strategies to test the simulator.", "Simulator",
-          `order match ${fmt(rep["Spearman vs finish"])}`, `grid: ${fmt(repB["Spearman vs finish"])}`, "not an order predictor", "mixed")}
+        ${card("Race replay", "Re-runs real races, every car together with traffic and overtaking, using the real strategies and safety cars.", "Multi-car simulator + overtaking model",
+          `order match ${fmt(rep["Spearman vs finish"])}`, `grid: ${fmt(repB["Spearman vs finish"])}`, "beats the grid (given the strategies)", "good")}
         ${card("Overtaking", "Chance a car passes the one ahead on the next lap.", "Gradient boosting",
           `PR-AUC ${fmt(ot["PR-AUC"], 3)}`, `gap only: ${fmt(otB["PR-AUC"], 3)} · ROC AUC ${fmt(ot["ROC AUC"], 3)}`, "works", "good")}
         ${card("Safety-car detection", "Finds safety-car and VSC laps from lap times alone.", "Hidden Markov model",

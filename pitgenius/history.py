@@ -31,6 +31,8 @@ METRICS = {
     "strategy_first_stop_error": ("strategy_backtest", "first-stop lap error (laps)", "simulator"),
     "replay_spearman": ("replay", "Model 2 structural", "Spearman vs finish"),
     "replay_spearman_grid": ("replay", "Grid order (no simulation)", "Spearman vs finish"),
+    "replay_spearman_multicar": ("replay", "Multi-car simulator", "Spearman vs finish"),
+    "replay_spearman_grid_all": ("replay", "Grid order (all classified finishers)", "Spearman vs finish"),
     "overtaking_pr_auc": ("overtaking", "Gradient boosting", "PR-AUC"),
     "overtaking_pr_auc_baseline": ("overtaking", "Gap-bin rate (baseline)", "PR-AUC"),
     "hmm_macro_f1": ("safety_car_hmm", "HMM, Viterbi", "macro F1"),

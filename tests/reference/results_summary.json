@@ -430,45 +430,80 @@
  "replay": [
   {
    "engine": "Constant lap per driver",
-   "Spearman vs finish": 0.5823453558044045,
-   "total-time MAE (s)": 87.02541251670324,
-   "MAE % of race": 1.658342090966928,
-   "within-race MAE (s)": 16.00284481232492
+   "Spearman vs finish": 0.5626547522902716,
+   "total-time MAE (s)": 85.51668066001676,
+   "MAE % of race": 1.6313364023260346,
+   "within-race MAE (s)": 16.222540763522534,
+   "position MAE": NaN,
+   "dSpearman vs grid 95% CI": NaN,
+   "races better than grid": NaN
   },
   {
    "engine": "Model 2 structural",
-   "Spearman vs finish": 0.5760152128573182,
-   "total-time MAE (s)": 91.46989913850986,
-   "MAE % of race": 1.7382525075985322,
-   "within-race MAE (s)": 15.800812528331065
+   "Spearman vs finish": 0.5605538768077468,
+   "total-time MAE (s)": 89.58917851949337,
+   "MAE % of race": 1.7046907344180204,
+   "within-race MAE (s)": 15.810465335885864,
+   "position MAE": NaN,
+   "dSpearman vs grid 95% CI": NaN,
+   "races better than grid": NaN
   },
   {
    "engine": "Model 1 XGBoost",
-   "Spearman vs finish": 0.5598522501984365,
-   "total-time MAE (s)": 87.9445929631069,
-   "MAE % of race": 1.675454532746718,
-   "within-race MAE (s)": 15.729618161839536
+   "Spearman vs finish": 0.540989565208535,
+   "total-time MAE (s)": 86.41509034749845,
+   "MAE % of race": 1.648099893496331,
+   "within-race MAE (s)": 15.830049225888287,
+   "position MAE": NaN,
+   "dSpearman vs grid 95% CI": NaN,
+   "races better than grid": NaN
   },
   {
    "engine": "Model 2, true pace (oracle)",
-   "Spearman vs finish": 0.701608570620673,
-   "total-time MAE (s)": 89.64808842293242,
-   "MAE % of race": 1.7076725243694617,
-   "within-race MAE (s)": 12.131769109968728
+   "Spearman vs finish": 0.7042611468026609,
+   "total-time MAE (s)": 87.85363403722833,
+   "MAE % of race": 1.6755903533214866,
+   "within-race MAE (s)": 12.075262728392628,
+   "position MAE": NaN,
+   "dSpearman vs grid 95% CI": NaN,
+   "races better than grid": NaN
   },
   {
    "engine": "Grid order (no simulation)",
    "Spearman vs finish": 0.7845047484647821,
    "total-time MAE (s)": NaN,
    "MAE % of race": NaN,
-   "within-race MAE (s)": NaN
+   "within-race MAE (s)": NaN,
+   "position MAE": NaN,
+   "dSpearman vs grid 95% CI": NaN,
+   "races better than grid": NaN
+  },
+  {
+   "engine": "Multi-car simulator",
+   "Spearman vs finish": 0.8457367242886462,
+   "total-time MAE (s)": NaN,
+   "MAE % of race": NaN,
+   "within-race MAE (s)": NaN,
+   "position MAE": 1.931672394043528,
+   "dSpearman vs grid 95% CI": "[+0.009, +0.062]",
+   "races better than grid": "20/33"
+  },
+  {
+   "engine": "Grid order (all classified finishers)",
+   "Spearman vs finish": 0.8108159212648377,
+   "total-time MAE (s)": NaN,
+   "MAE % of race": NaN,
+   "within-race MAE (s)": NaN,
+   "position MAE": 2.577319587628866,
+   "dSpearman vs grid 95% CI": NaN,
+   "races better than grid": NaN
   }
  ],
  "strategy_backtest": [
   {
    "index": "stop count matches top-10 mode",
-   "simulator": 0.6666666666666666,
-   "historical baseline": 0.5454545454545454
+   "simulator": 0.696969696969697,
+   "historical baseline": 0.5757575757575758
   },
   {
    "index": "compounds used match",
@@ -482,8 +517,8 @@
   },
   {
    "index": "first-stop lap error (laps)",
-   "simulator": 8.924242424242424,
-   "historical baseline": 6.628747549304904
+   "simulator": 8.909090909090908,
+   "historical baseline": 6.607936104139276
   }
  ],
  "model3": [

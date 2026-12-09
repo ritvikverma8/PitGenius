@@ -11,6 +11,9 @@ Deliberate changes so far:
   - Step 11 (2026-12-08): start-compound term in the strategy simulator. Updated the strategy_backtest
     table and the strategy block of the prediction files; every driver prediction is unchanged.
   - Step 12 (2026-12-08): learned stint starting tyre ages in the simulator. Same parts updated.
+  - Step 13 (2026-12-08): drive-throughs (safety car through the pit lane, penalties) no longer count
+    as pit stops; multi-car replay rows added. Updated the strategy_backtest and replay tables and
+    the strategy blocks; every driver prediction is unchanged.
 """
 import json
 import tempfile
@@ -37,6 +40,8 @@ CHECKS = [
     ("strategy_backtest", "stop count matches top-10 mode", "simulator"),
     ("strategy_backtest", "first-stop lap error (laps)", "simulator"),
     ("replay", "Model 2 structural", "Spearman vs finish"),
+    ("replay", "Multi-car simulator", "Spearman vs finish"),
+    ("replay", "Grid order (all classified finishers)", "Spearman vs finish"),
     ("overtaking", "Gradient boosting", "PR-AUC"),
     ("overtaking", "Gradient boosting", "ROC AUC"),
     ("safety_car_hmm", "HMM, Viterbi", "macro F1"),

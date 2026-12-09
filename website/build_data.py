@@ -99,6 +99,9 @@ def main():
         "mae_grid": sum(r["metrics"]["mae_grid"] for r in races) / n,
         "races_better": sum(r["metrics"]["mae_model"] < r["metrics"]["mae_grid"] for r in races),
         "range_coverage": summary["model0_range_coverage_80"],
+        "all_races": len(race_info),
+        "first_year": min(r["date"][:4] for r in race_info.values()),
+        "last_year": max(r["date"][:4] for r in race_info.values()),
     }
 
     # next race: the newest upcoming prediction for a race not yet on disk

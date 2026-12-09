@@ -17,7 +17,7 @@ def build_stops(d):
     dur = lap_durations(d)
     normal = laps[~laps.is_pit_in_lap & ~laps.is_pit_out_lap & laps.lap_duration.notna()]
     ref = normal.groupby(["race_session_key", "lap_number"]).lap_duration.median()
-    st = pits[pits.lap_status.isin(["GREEN", "SC", "VSC"])].copy()
+    st = pits[pits.tyre_stop & pits.lap_status.isin(["GREEN", "SC", "VSC"])].copy()
     st["in_lap"] = dur.reindex(list(zip(st.race_session_key, st.driver_number, st.lap_number))).values
     st["out_lap"] = dur.reindex(list(zip(st.race_session_key, st.driver_number, st.lap_number + 1))).values
     st["ref2"] = (ref.reindex(list(zip(st.race_session_key, st.lap_number))).values

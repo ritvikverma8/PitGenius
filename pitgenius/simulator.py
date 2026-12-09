@@ -48,6 +48,28 @@ def tyre_ages(d, r):
     return {"first": g[first].groupby("c").a.mean().to_dict(), "later": g[~first].groupby("c").a.mean().to_dict()}
 
 
+def sample_status(d, r, circ, n_laps, n_scen, rng):
+    """Safety-car / VSC scenarios for race r: [n_scen, n_laps + 2] lap status (0 green, 1 SC, 2 VSC).
+    Counts are Poisson with the circuit's shrunk rate; start lap (as a race fraction) and length are
+    drawn from earlier periods. Returns (status, {"SC": rate, "VSC": rate})."""
+    races, events = d.races, d.events
+    prior_races = races[races.race_order < r]
+    status = np.zeros((n_scen, n_laps + 2), dtype=np.int8)
+    rates = {}
+    for code, kind, col in [(2, "VSC", "n_vsc"), (1, "SC", "n_sc")]:        # SC drawn last, overrides VSC
+        at_track = prior_races[prior_races.circuit_key == circ]
+        rates[kind] = (at_track[col].sum() + 3 * prior_races[col].mean()) / (len(at_track) + 3)
+        ev_ = events[(events.race_order < r) & (events.kind == kind) & events.lap_start.notna() & events.lap_end.notna()]
+        frac = (ev_.lap_start / ev_.race_session_key.map(races.set_index("race_session_key").race_laps)).clip(0, 1).to_numpy()
+        length = (ev_.lap_end - ev_.lap_start + 1).clip(1, 8).to_numpy().astype(int)
+        counts = rng.poisson(rates[kind], n_scen)
+        for i in np.nonzero(counts)[0]:
+            for j in rng.integers(len(frac), size=counts[i]):
+                s = max(2, int(round(frac[j] * n_laps)))
+                status[i, s:s + length[j]] = code
+    return status, rates
+
+
 def recommend(d, st, m2_model, r, start_penalty=None, ages=None):
     """Recommended plan for race r, using data from earlier races only.
     start_penalty: seconds added to every plan by its starting compound (see fit_start_penalty).
@@ -92,21 +114,7 @@ def recommend(d, st, m2_model, r, start_penalty=None, ages=None):
         stops[i, :len(ps)] = ps
 
     # SC/VSC scenarios: lap status 0 green, 1 SC, 2 VSC
-    rng = np.random.default_rng(SEED + r)
-    prior_races = races[races.race_order < r]
-    status = np.zeros((N_SCEN, n_laps + 2), dtype=np.int8)
-    rates = {}
-    for code, kind, col in [(2, "VSC", "n_vsc"), (1, "SC", "n_sc")]:        # SC drawn last, overrides VSC
-        at_track = prior_races[prior_races.circuit_key == circ]
-        rates[kind] = (at_track[col].sum() + 3 * prior_races[col].mean()) / (len(at_track) + 3)
-        ev_ = events[(events.race_order < r) & (events.kind == kind) & events.lap_start.notna() & events.lap_end.notna()]
-        frac = (ev_.lap_start / ev_.race_session_key.map(races.set_index("race_session_key").race_laps)).clip(0, 1).to_numpy()
-        length = (ev_.lap_end - ev_.lap_start + 1).clip(1, 8).to_numpy().astype(int)
-        counts = rng.poisson(rates[kind], N_SCEN)
-        for i in np.nonzero(counts)[0]:
-            for j in rng.integers(len(frac), size=counts[i]):
-                s = max(2, int(round(frac[j] * n_laps)))
-                status[i, s:s + length[j]] = code
+    status, rates = sample_status(d, r, circ, n_laps, N_SCEN, np.random.default_rng(SEED + r))
     loss_by_lap = np.choose(status[:, :n_laps + 1], [pl["GREEN"], pl["SC"], pl["VSC"]]).astype(float)
     pit = np.zeros((N_SCEN, len(cands)))
     for j in range(2):
@@ -204,7 +212,7 @@ def _top10_strategies(d):
     stint_seq = (laps[laps.compound.notna()].sort_values("lap_number")
                  .groupby(["race_session_key", "driver_number", "stint_number"]).compound.first()
                  .groupby(level=[0, 1]).apply(lambda s: "-".join(COMP_LETTER.get(x, "?") for x in s)).rename("strategy"))
-    real_stops = pits[pits.lap_status != "RED"].groupby(["race_session_key", "driver_number"]).lap_number.agg(
+    real_stops = pits[pits.tyre_stop].groupby(["race_session_key", "driver_number"]).lap_number.agg(
         first_stop="min", n_stops="size")
     top10 = (dr[dr.target_eligible & (dr.finish_position <= 10)][["race_session_key", "race_order", "circuit_key", "driver_number"]]
              .join(stint_seq, on=["race_session_key", "driver_number"])
@@ -268,7 +276,7 @@ def replay(d, st, lap_preds):
             if len(x) != n_laps or x.lap_duration.isna().any():
                 continue
             exogenous = (x.lap_number == 1) | (x.status != "GREEN") | x.is_restart_lap
-            stops = pits[(pits.race_session_key == rk) & (pits.driver_number == drv.driver_number) & (pits.lap_status != "RED")]
+            stops = pits[(pits.race_session_key == rk) & (pits.driver_number == drv.driver_number) & pits.tyre_stop]
             loss = sum(pl["GREEN"] if gf else pl.get(s, pl["GREEN"]) for gf, s in zip(stops.green_flag_stop, stops.lap_status))
             row = {"race_order": r, "actual": x.lap_duration.sum(), "finish_position": drv.finish_position,
                    "grid_position": drv.grid_position}

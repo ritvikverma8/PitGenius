@@ -53,6 +53,22 @@ def _read(path: Path, **kw):
     return pd.read_csv(path, **kw)
 
 
+def _tyre_stops(pits, laps):
+    """True for pit entries where the tyres were changed. False for red-flag entries and for
+    drive-throughs: the safety car led through the pit lane (e.g. Montreal 2025 laps 66-69) or a
+    drive-through penalty. A drive-through has the same compound and a still-rising tyre age on both
+    sides of the pit lap (OpenF1 starts the new stint on the in-lap or the out-lap, so both are checked);
+    entries whose neighbouring laps are missing count as stops."""
+    idx = laps.set_index(["race_session_key", "driver_number", "lap_number"])
+    key = lambda dl: list(zip(pits.race_session_key, pits.driver_number, pits.lap_number + dl))
+    a = {dl: idx.tyre_age.reindex(key(dl)).to_numpy() for dl in (-1, 0, 1)}
+    c = {dl: idx.compound.reindex(key(dl)).to_numpy() for dl in (-1, 0, 1)}
+    changed = lambda x, y: (a[y] < a[x]) | (c[y] != c[x])
+    known = ~np.isnan(a[-1]) & ~np.isnan(a[0]) & ~np.isnan(a[1])
+    drive_through = known & ~changed(-1, 0) & ~changed(0, 1)
+    return (pits.lap_status != "RED").to_numpy() & ~drive_through
+
+
 def load(clean_dir: Path = DATA_CLEAN, last_race: int | None = None, upcoming=None) -> Data:
     """Load the cleaned tables and add the derived columns every model needs.
 
@@ -82,6 +98,7 @@ def load(clean_dir: Path = DATA_CLEAN, last_race: int | None = None, upcoming=No
 
     order_of = races.set_index("race_session_key").race_order
     pits["race_order"] = pits.race_session_key.map(order_of)
+    pits["tyre_stop"] = _tyre_stops(pits, laps)
     events["race_order"] = events.race_session_key.map(order_of)
     dr["team"] = dr.team_name.replace(TEAM_ALIAS)
     dr["street"] = dr.circuit.isin(STREET).astype(int)

@@ -6,7 +6,9 @@ numbers reproduce exactly.
 import time
 import warnings
 
-from . import dataset, outputs, simulator
+import pandas as pd
+
+from . import dataset, outputs, racesim, simulator
 from .config import OUTPUTS
 from .models import degradation, dnf, finishing, laptime, overtaking, pace, pitloss, position, safety_car
 
@@ -59,6 +61,11 @@ def run_backtest(write=True, out_dir=OUTPUTS, log=print, last_race=None):
     ov_table = overtaking.evaluate(overtaking.walk_forward(d, pairs))
     step(f"overtaking: PR-AUC {ov_table.loc[overtaking.MODEL_COL, 'PR-AUC']:.3f}, "
          f"ROC AUC {ov_table.loc[overtaking.MODEL_COL, 'ROC AUC']:.3f}")
+
+    mc_rows = racesim.replay_rows(racesim.replay(d, st, m2_models, pairs))
+    replay_table = pd.concat([replay_table, mc_rows])
+    step(f"multi-car replay: Spearman {mc_rows.loc[racesim.MC_ENGINE, 'Spearman vs finish']:.3f} "
+         f"(grid {mc_rows.loc[racesim.MC_GRID, 'Spearman vs finish']:.3f})")
 
     hmm_table = safety_car.evaluate(safety_car.walk_forward(safety_car.build_laps(d)))
     step(f"safety-car HMM: macro F1 {hmm_table.loc['HMM, Viterbi', 'macro F1']:.3f}")
