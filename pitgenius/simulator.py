@@ -22,10 +22,12 @@ import pandas as pd
 from scipy.optimize import minimize
 
 from .config import COMP_LETTER, SEED, SLICKS, TEST_START
-from .models import degradation, pitloss
+from .models import degradation, pitloss, stop_timing
 
 N_SCEN, MIN_STINT, START_AGE, WINDOW_TOL = 400, 6, 2, 3.0
 START_FIRST = 8          # earliest race whose start choices train the start-compound term
+COUNT_TAU = (0.5, 60.0)    # bounds (s) on the stop-count choice scale: a flat share would send it to infinity
+COUNT_TAU_MAX = COUNT_TAU[1]
 START_L2 = 0.01          # weak pull of the start costs towards 0 (per 10 s), for the first races
 LETTER_COMP = {v: k for k, v in COMP_LETTER.items()}
 
@@ -70,8 +72,10 @@ def sample_status(d, r, circ, n_laps, n_scen, rng):
     return status, rates
 
 
-def recommend(d, st, m2_model, r, start_penalty=None, ages=None):
+def recommend(d, st, m2_model, r, start_penalty=None, ages=None, stop_cost=None, count_penalty=None):
     """Recommended plan for race r, using data from earlier races only.
+    stop_cost: fitted stop-timing term (models/stop_timing.fit): extra tyre-age cost per compound.
+    count_penalty: fitted cost (s) per stop beyond the first (fit_count_penalty).
     start_penalty: seconds added to every plan by its starting compound (see fit_start_penalty).
     ages: tyre age at the start of each stint (see tyre_ages); None = the fixed assumption
     (first stint START_AGE laps old, later stints new)."""
@@ -101,7 +105,9 @@ def recommend(d, st, m2_model, r, start_penalty=None, ages=None):
     if ages is None:
         ages = {"first": {c: START_AGE for c in SLICKS}, "later": {c: 0.0 for c in SLICKS}}
     max_age = n_laps + int(np.ceil(max(max(v.values()) for v in ages.values()))) + 2
-    cum = {c: np.concatenate([[0.0], np.cumsum(model2_cost(m2_model, c, temp, max_age) * pole_t)]) for c in SLICKS}
+    theta = (stop_cost or {}).get("theta")
+    cum = {c: np.concatenate([[0.0], np.cumsum(model2_cost(m2_model, c, temp, max_age) * pole_t
+                                               + stop_timing.extra_cost(theta, c, max_age))]) for c in SLICKS}
     grid = np.arange(max_age + 2)
     cost_from = lambda c, a: np.interp(a, grid, cum[c])            # tyre cost of the first a laps of a set
     tyre = np.zeros(len(cands))
@@ -124,10 +130,13 @@ def recommend(d, st, m2_model, r, start_penalty=None, ages=None):
     start = np.array([seq[0] for seq, _ in cands])
     cost_by_start = {c: float((tyre + pit.mean(0))[start == c].min()) for c in SLICKS if (start == c).any()}
     pen = np.array([(start_penalty or {}).get(c, 0.0) for c in start])
-    total = tyre[None, :] + pit + pen[None, :]
+    n_stops = (stops >= 0).sum(1)
+    raw = (tyre[None, :] + pit + pen[None, :]).mean(0)
+    raw_1v2 = float(raw[n_stops == 1].min() - raw[n_stops == 2].min())
+    kappa = (count_penalty or {}).get("per_stop", 0.0)
+    total = tyre[None, :] + pit + pen[None, :] + kappa * (n_stops - 1)[None, :]
     expected = total.mean(0)
     best = int(np.argmin(expected))
-    n_stops = (stops >= 0).sum(1)
     window_ok = (n_stops == n_stops[best]) & (expected <= expected[best] + WINDOW_TOL)
     first_per_scen = np.sort(stops[total.argmin(1), 0])
     k = int(np.ceil(0.7 * N_SCEN))
@@ -140,10 +149,13 @@ def recommend(d, st, m2_model, r, start_penalty=None, ages=None):
             "pit_window": [int(stops[window_ok, 0].min()), int(stops[window_ok, 0].max())],
             "scenario_first_stop_range": [int(first_per_scen[i0]), int(first_per_scen[i0 + k - 1])],
             "share_scen_1stop": float((n_stops[total.argmin(1)] == 1).mean()),
+            "raw_1stop_minus_2stop_s": raw_1v2,
             "pit_loss": pl, "sc_rate": float(rates["SC"]), "vsc_rate": float(rates["VSC"]),
             "cost_by_start": cost_by_start,
             "tyre_ages": {k: {c: round(float(v), 2) for c, v in a.items()} for k, a in ages.items()},
-            "start_penalty": None if not start_penalty else {c: round(float(start_penalty[c]), 2) for c in SLICKS}}
+            "start_penalty": None if not start_penalty else {c: round(float(start_penalty[c]), 2) for c in SLICKS},
+            "stop_cost": None if not theta else {c: round(float(v), 3) for c, v in theta.items()},
+            "count_penalty": None if not count_penalty else round(float(kappa), 2)}
 
 
 def fit_start_penalty(rows):
@@ -175,17 +187,41 @@ def fit_start_penalty(rows):
     return pen | {"tau": float(np.exp(x[-1])), "races": len(rows)}
 
 
+def fit_count_penalty(rows):
+    """Cost (s) per stop beyond the first, from earlier races' top-10 stop counts; None without data.
+    P(2+ stops) = sigmoid((raw cost of the best 1-stop - best 2-stop - per_stop) / tau)."""
+    rows = [r for r in rows if r.get("share2") is not None]
+    if not rows:
+        return None
+    diff = np.array([r["diff"] for r in rows], float)
+    s2 = np.array([r["share2"] for r in rows], float)
+
+    def nll(x):
+        z = (diff - x[0]) / np.exp(x[1])
+        lp2, lp1 = -np.logaddexp(0, -z), -np.logaddexp(0, z)
+        return -(s2 * lp2 + (1 - s2) * lp1).mean() + START_L2 * x[0] ** 2 / 100
+
+    x = minimize(nll, np.r_[0.0, np.log(5.0)], method="L-BFGS-B",
+                 bounds=[(-30.0, 60.0), tuple(np.log(COUNT_TAU))]).x
+    return {"per_stop": float(x[0]), "tau": float(np.exp(x[1])), "races": len(rows)}
+
+
 def start_row(rec, top10):
-    """Training row for fit_start_penalty from a recommendation and that race's top-10 strategies."""
+    """Training row for fit_start_penalty and fit_count_penalty from a recommendation (fitted without
+    those terms' influence on the costs used) and that race's top-10 strategies."""
     a = top10[top10.race_order == rec["race_order"]]
     if a.empty:
         return None
     share = a.strategy.str[0].map(LETTER_COMP).value_counts(normalize=True)
-    return {"race_order": rec["race_order"], "cost": rec["cost_by_start"], "share": share.to_dict()}
+    stopped = a[a.n_stops >= 1]
+    return {"race_order": rec["race_order"], "cost": rec["cost_by_start"], "share": share.to_dict(),
+            "diff": rec["raw_1stop_minus_2stop_s"],
+            "share2": float((stopped.n_stops >= 2).mean()) if len(stopped) else None}
 
 
-def start_rows(d, st, before, m2_models=None, first=START_FIRST, learned_ages=True):
-    """Training rows for every simulated race in [first, before), from penalty-free recommendations."""
+def start_rows(d, st, before, m2_models=None, first=START_FIRST, learned_ages=True, stop_cal=True, stop_cost=None):
+    """Training rows for every simulated race in [first, before), from penalty-free recommendations
+    (with that race's stop-timing term if stop_cal, or the given stop_cost for every race)."""
     top10 = _top10_strategies(d)
     m2_models = m2_models or {}
     rows = []
@@ -193,7 +229,8 @@ def start_rows(d, st, before, m2_models=None, first=START_FIRST, learned_ages=Tr
         if r >= before:
             break
         m2 = m2_models.get(r) or degradation.fit(d.cl[d.cl.race_order < r])
-        row = start_row(recommend(d, st, m2, r, ages=tyre_ages(d, r) if learned_ages else None), top10)
+        sc = stop_cost if stop_cost is not None else (stop_timing.fit_for(d, r, m2) if stop_cal else None)
+        row = start_row(recommend(d, st, m2, r, ages=tyre_ages(d, r) if learned_ages else None, stop_cost=sc), top10)
         if row:
             rows.append(row)
     return rows
@@ -222,15 +259,18 @@ def _top10_strategies(d):
     return top10[~top10.race_session_key.isin(d.wet_races | d.red_races) & ~top10.strategy.str.contains(r"\?", na=True)]
 
 
-def backtest(d, st, m2_models, learned_ages=True):
-    """Recommend for every simulated test race and compare with the top-10 finishers and history."""
+def backtest(d, st, m2_models, learned_ages=True, stop_cal=True):
+    """Recommend for every simulated test race and compare with the top-10 finishers and history.
+    stop_cal: add the stop-timing term fitted on earlier races (models/stop_timing)."""
     top10 = _top10_strategies(d)
     circ_name = d.circ_name
     rows, recs = [], {}
-    choices = start_rows(d, st, before=TEST_START, learned_ages=learned_ages)   # start-compound training rows
+    choices = start_rows(d, st, before=TEST_START, learned_ages=learned_ages, stop_cal=stop_cal)   # start-compound training rows
     for r in sim_races(d).race_order:
+        sc = stop_timing.fit_for(d, r, m2_models[r]) if stop_cal else None
         rec = recs[r] = recommend(d, st, m2_models[r], r, fit_start_penalty(choices),
-                                  ages=tyre_ages(d, r) if learned_ages else None)
+                                  ages=tyre_ages(d, r) if learned_ages else None, stop_cost=sc,
+                                  count_penalty=fit_count_penalty(choices) if stop_cal else None)
         row = start_row(rec, top10)
         if row:
             choices.append(row)                                 # usable from the next race on

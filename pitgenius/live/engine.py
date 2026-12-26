@@ -28,7 +28,7 @@ import pandas as pd
 
 from .. import dataset, racesim, simulator
 from ..config import COMP_CODE, COMP_LETTER, SEED, SLICKS
-from ..models import degradation, overtaking, pace, pitloss
+from ..models import degradation, overtaking, pace, pitloss, stop_timing
 
 OUT_SHARE = 0.81        # share of the pit loss on the out-lap (green tyre stops: in-lap +4.3 s, out-lap +18.6 s)
 N_SCEN = 40
@@ -53,6 +53,9 @@ class Context:
     lengths: dict             # "SC" / "VSC" -> lengths (laps) of earlier periods
     later_age: dict           # compound -> tyre age at the start of a later stint
     drivers: dict = field(default_factory=dict)    # driver number -> index in s.drivers
+    per_stop: float = 0.0     # learned cost (s) per stop beyond the first (simulator.fit_count_penalty)
+    stop_cost: dict = None    # learned tyre-age cost (models/stop_timing), inside cum (not s.cost)
+    pref: dict = None         # compound -> cumulative learned tyre-age cost (s) by age, 0..max
 
 
 def context(d, r):
@@ -65,6 +68,14 @@ def context(d, r):
     m2 = degradation.fit(d.cl[d.cl.race_order < r])
     ages = simulator.tyre_ages(d, r)
     s = racesim.setup(d, r, m2, st, ages)
+    # strategy calibration learned from teams' choices in earlier races (models/stop_timing, simulator.fit_count_penalty).
+    # It is a preference cost, not lap time: it enters every car's single-car plan costs (cum) and the chosen
+    # car's simulated result, but simulated lap times stay Model 2 (slowing rivals on old tyres in the
+    # simulation would count the undercut twice: the learned cost already includes it).
+    sc = stop_timing.fit_for(d, r, m2)
+    max_age = s.cost.shape[1] - 1
+    extra = np.vstack([stop_timing.extra_cost((sc or {}).get("theta"), c, max_age) for c in SLICKS])
+    cp = simulator.fit_count_penalty(simulator.start_rows(d, st, before=r, m2_models={q: m2 for q in range(r)}, stop_cost=sc))
     pairs = overtaking.build_pairs(d, pitloss.lap_durations(d), d.dr.set_index(["race_session_key", "driver_number"]))
     tr = pairs[pairs.race_order < r]
     ovt = overtaking.make_model().fit(tr[overtaking.FEATURES], tr.passed)
@@ -72,13 +83,15 @@ def context(d, r):
     prior = d.laps[(d.laps.race_order < r) & d.laps.compound.isin(SLICKS) & d.laps.tyre_age.notna()]
     end_age = prior.groupby(["race_session_key", "driver_number", "stint_number"]).agg(c=("compound", "first"), a=("tyre_age", "max"))
     cap = end_age.groupby("c").a.quantile(0.95).to_dict()
-    cum = {c: np.concatenate([[0.0], np.cumsum(s.cost[COMP_CODE[c]])]) for c in SLICKS}
+    cum = {c: np.concatenate([[0.0], np.cumsum(s.cost[COMP_CODE[c]] + extra[COMP_CODE[c]])]) for c in SLICKS}
+    pref = {c: np.concatenate([[0.0], np.cumsum(extra[COMP_CODE[c]])]) for c in SLICKS}
     status, _ = simulator.sample_status(d, r, int(rw.circuit_key), s.n_laps, N_SCEN, np.random.default_rng(SEED + r))
     ev = d.events[(d.events.race_order < r) & d.events.lap_start.notna() & d.events.lap_end.notna()]
     lengths = {k: (g.lap_end - g.lap_start + 1).clip(1, 8).to_numpy(int) for k, g in ev.groupby("kind")}
     return Context(r=r, s=s, ovt=ovt, cap=cap, cum=cum, status_pool=status, lengths=lengths,
                    later_age={c: s.later_age[COMP_CODE[c]] for c in SLICKS},
-                   drivers={int(n): i for i, n in enumerate(s.drivers)})
+                   drivers={int(n): i for i, n in enumerate(s.drivers)},
+                   per_stop=(cp or {}).get("per_stop", 0.0), stop_cost=sc, pref=pref)
 
 
 # ------------------------------------------------------------------ single-car plans
@@ -89,17 +102,18 @@ def _tyre(ctx, c, a0, k):
     return np.interp(a0 + k, g, ctx.cum[c]) - np.interp(a0, g, ctx.cum[c])
 
 
-def plan_options(ctx, comp0, age0, used, L, eloss, relax=False):
+def plan_options(ctx, comp0, age0, used, L, eloss, relax=False, done=0):
     """Ways to finish the race from the end of lap L on compound comp0 at age age0 (laps done on it).
-    eloss[p]: expected pit loss for a stop at the end of lap p. Returns a list of
-    (cost s, stops tuple, new compounds tuple), cheapest first."""
+    eloss[p]: expected pit loss for a stop at the end of lap p; done: tyre stops already made (for the
+    learned per-stop cost). Returns a list of (cost s, stops tuple, new compounds tuple), cheapest first."""
+    extra = lambda k: ctx.per_stop * max(done + k - 1, 0)
     n = ctx.s.n_laps
     cap = {c: np.inf for c in SLICKS} if relax else ctx.cap
     rule = lambda new: len(set(used) | {comp0} | set(new)) >= 2
     out = []
     R = n - L
     if rule(()) and age0 + R <= cap[comp0]:
-        out.append((float(_tyre(ctx, comp0, age0, R)), (), ()))
+        out.append((float(_tyre(ctx, comp0, age0, R)) + extra(0), (), ()))
     p = np.arange(L + 1, n)
     if len(p):
         first = _tyre(ctx, comp0, age0, p - L) + eloss[p]
@@ -109,7 +123,7 @@ def plan_options(ctx, comp0, age0, used, L, eloss, relax=False):
             if rule((c1,)):
                 cost = first + _tyre(ctx, c1, a1, n - p)
                 ok = ok0 & (a1 + n - p <= cap[c1])
-                out += [(float(cost[i]), (int(p[i]),), (c1,)) for i in np.nonzero(ok)[0]]
+                out += [(float(cost[i]) + extra(1), (int(p[i]),), (c1,)) for i in np.nonzero(ok)[0]]
             P1, P2 = np.meshgrid(p, p, indexing="ij")
             for c2 in SLICKS:
                 if not rule((c1, c2)):
@@ -120,9 +134,9 @@ def plan_options(ctx, comp0, age0, used, L, eloss, relax=False):
                 cost = np.where(ok, cost, np.inf)
                 j = cost.argmin(1)
                 for i in np.nonzero(np.isfinite(cost[np.arange(len(p)), j]))[0]:
-                    out.append((float(cost[i, j[i]]), (int(p[i]), int(p[j[i]])), (c1, c2)))
+                    out.append((float(cost[i, j[i]]) + extra(2), (int(p[i]), int(p[j[i]])), (c1, c2)))
     if not out and not relax:
-        return plan_options(ctx, comp0, age0, used, L, eloss, relax=True)
+        return plan_options(ctx, comp0, age0, used, L, eloss, relax=True, done=done)
     return sorted(out, key=lambda o: o[0])
 
 
@@ -242,14 +256,14 @@ class Engine:
             fixed = []                          # stops still to apply in the simulation: (lap, compound)
             if in_lane:                         # compound not known yet: the car's best plan pitting now
                 comp_k, age_k = c.lap_tyre.get(k, (c.compound, c.tyre_age))
-                opts = [o for o in plan_options(ctx, comp_k, (age_k or 0) + 1, used, k - 1, eloss) if o[1][:1] == (k,)]
+                opts = [o for o in plan_options(ctx, comp_k, (age_k or 0) + 1, used, k - 1, eloss, done=c.stops) if o[1][:1] == (k,)]
                 newc = opts[0][2][0] if opts else ("HARD" if comp_k != "HARD" else "MEDIUM")
                 comp, age = newc, ctx.later_age[newc]
                 used = used + [newc]
             else:
                 comp, age = c.compound, float(c.tyre_age or 0) + (0 if k in c.pit_laps else 1)
             pitted_at_k = in_lane or (k in c.pit_laps)
-            plan = plan_options(ctx, comp, age, used, k, eloss)
+            plan = plan_options(ctx, comp, age, used, k, eloss, done=c.stops + int(in_lane))
             best = plan[0] if plan else (0.0, (), ())
             if k >= L:
                 T = (c.crossings[L] - ref).total_seconds()
@@ -310,7 +324,7 @@ class Engine:
             return None
 
         # candidates for the chosen car
-        opts = plan_options(ctx, mine["comp"], mine["age"], mine["used"], L, eloss)
+        opts = plan_options(ctx, mine["comp"], mine["age"], mine["used"], L, eloss, done=me.stops)
         cands = {}
         add = lambda o: cands.setdefault((o[1], o[2]), o)
         for p in range(L + 1, min(L + self.horizon, n - 1) + 1):
@@ -361,13 +375,28 @@ class Engine:
         s_live = racesim.Setup(**{**s.__dict__, "base": base})
         Tf, pos = racesim.simulate(s_live, C, P, np.tile(age0, (B, 1)), np.tile(status, (K, 1)), ctx.ovt,
                                    np.random.default_rng(self.seed + ctx.r), start=start, crn=K)
-        exp_pos = pos[:, i_me].reshape(K, S).mean(1)
+        # the chosen car's learned tyre-age cost of each candidate, added to its race time
+        pen = np.zeros(K)
+        if ctx.pref:
+            g = lambda c, a: np.interp(a, np.arange(len(ctx.pref[c])), ctx.pref[c])
+            for k, (_, st_, cs) in enumerate(cands):
+                bounds, seq = [L, *st_, n], [mine["comp"], *cs]
+                for j, c in enumerate(seq):
+                    a0 = mine["age"] if j == 0 else ctx.later_age[c]
+                    pen[k] += g(c, a0 + bounds[j + 1] - bounds[j]) - g(c, a0)
+        pen += np.array([ctx.per_stop * max(me.stops + len(st_) - 1, 0) for _, st_, _ in cands])   # learned per-stop cost
+        pen -= pen[:n_own].min()                     # only differences between the car's own options matter
+        raw_pos = pos[:, i_me].reshape(K, S).mean(1)
         others = np.delete(np.where(np.isfinite(Tf), Tf, np.nan), i_me, axis=1)
-        exp_t = (Tf[:, i_me] - np.nanmin(others, 1)).reshape(K, S).mean(1)     # margin to the best other car
+        T_me = Tf[:, i_me] + np.repeat(pen, S)
+        pos_me = 1 + (others < T_me[:, None]).sum(1)
+        exp_pos = pos_me.reshape(K, S).mean(1)
+        exp_t = (T_me - np.nanmin(others, 1)).reshape(K, S).mean(1)     # margin to the best other car
         order = sorted(range(n_own), key=lambda k: (round(exp_pos[k] / TIE), exp_t[k]))
         label = lambda st_, cs: " ".join(f"L{p}->{COMP_LETTER[c]}" for p, c in zip(st_, cs)) or "no more stops"
         option = lambda k: {"stops": list(cands[k][1]), "compounds": list(cands[k][2]), "plan": label(cands[k][1], cands[k][2]),
                             "expected_position": float(exp_pos[k]), "expected_margin_s": float(exp_t[k]),
+                            "expected_position_raw": float(raw_pos[k]), "tyre_age_cost_s": float(pen[k]),
                             "single_car_cost": float(cands[k][0])}
         options = [option(k) for k in order]
         best = options[0]

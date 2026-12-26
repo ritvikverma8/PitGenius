@@ -512,12 +512,12 @@
   },
   {
    "index": "compound order matches",
-   "simulator": 0.5151515151515151,
+   "simulator": 0.5454545454545454,
    "historical baseline": 0.36363636363636365
   },
   {
    "index": "first-stop lap error (laps)",
-   "simulator": 8.909090909090908,
+   "simulator": 5.545454545454546,
    "historical baseline": 6.607936104139276
   }
  ],

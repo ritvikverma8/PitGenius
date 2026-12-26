@@ -19,7 +19,7 @@ import numpy as np
 from . import simulator
 from .common import decay, fit_model, ridge
 from .config import PACE_START, ROOT
-from .models import degradation, dnf, finishing, laptime, overtaking, pace, pitloss, safety_car
+from .models import degradation, dnf, finishing, laptime, overtaking, pace, pitloss, safety_car, stop_timing
 
 MODELS_DIR = ROOT / "models"
 
@@ -74,7 +74,9 @@ def train_final(d, m0, start_choices):
     stops = pitloss.build_stops(d)
     return {"r_next": r_next,
             "finishing": m0a, "finishing_range": finish_range(m0, d, r_next), "pace": m0b, "dnf": m0c,
-            "degradation": m2, "start_penalty": simulator.fit_start_penalty(start_choices), "pit_stops": stops[["race_order", "circuit_key", "cat", "pit_loss"]].reset_index(drop=True),
+            "degradation": m2, "start_penalty": simulator.fit_start_penalty(start_choices),
+            "stop_cost": stop_timing.fit_for(d, r_next, m2), "count_penalty": simulator.fit_count_penalty(start_choices),
+            "pit_stops": stops[["race_order", "circuit_key", "cat", "pit_loss"]].reset_index(drop=True),
             "laptime": m1, "overtaking": ov,
             "safety_car_hmm": {"pi": pi, "A": A, "means": means, "variances": variances},
             "features": {"finishing": finishing.FEATURES, "pace": pace.FEATURES, "dnf": dnf.FEATURES,

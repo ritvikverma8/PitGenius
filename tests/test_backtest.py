@@ -14,6 +14,9 @@ Deliberate changes so far:
   - Step 13 (2026-12-08): drive-throughs (safety car through the pit lane, penalties) no longer count
     as pit stops; multi-car replay rows added. Updated the strategy_backtest and replay tables and
     the strategy blocks; every driver prediction is unchanged.
+  - Stop-timing calibration (2026-12-09): learned tyre-age cost and per-stop cost in the strategy
+    simulator (models/stop_timing.py, simulator.fit_count_penalty). Updated the strategy_backtest table
+    and the strategy blocks; every driver prediction and every other table is unchanged.
 """
 import json
 import tempfile

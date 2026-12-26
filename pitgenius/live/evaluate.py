@@ -47,7 +47,8 @@ def _race(args):
     s = ctx.s
     code_comp = {v: k for k, v in COMP_CODE.items()}
     rec = simulator.recommend(d, pitloss.build_stops(d), degradation.fit(d.cl[d.cl.race_order < r]), r,
-                              ages=simulator.tyre_ages(d, r))
+                              ages=simulator.tyre_ages(d, r), stop_cost=ctx.stop_cost,
+                              count_penalty={"per_stop": ctx.per_stop})
     comps, stops, _ = racesim.actual_strategies(d, r, s.drivers)
     drivers = [int(x) for x in s.drivers[:n_drivers]]
     team = {}

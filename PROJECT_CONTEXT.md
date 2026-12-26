@@ -35,7 +35,7 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 16. Live race state + online HMM | done: `pitgenius/live/state.py`; online SC/VSC macro F1 0.688 (0.724 with one lap of hindsight; offline Viterbi 0.815); `replay <race> --screen N` |
 | | 17. Live strategy engine (search in the multi-car simulator) | done: `pitgenius/live/engine.py`, `replay <race> --driver VER`; ~0.6 s per call; quality of the calls is measured in step 19 |
 | | 18. Live view | done: `pitgenius/live/export.py` (`replay <race> --export`), website Replay page (`#/replay/<race>[/<lap>]`) |
-| | 19. Replay evaluation | done: `pitgenius/live/evaluate.py`, `python -m pitgenius evaluate-live`; the engine stops too late (no BOX call before the team's first stop in 75% of cars) and almost never boxes under a safety car (7% vs teams 28%): inherits Model 2's early-wear underestimate, which must be fixed next |
+| | 19. Replay evaluation | done: `pitgenius/live/evaluate.py`, `python -m pitgenius evaluate-live`; the engine stopped too late (no BOX call before the team's first stop in 75% of cars). Fixed by the stop-timing calibration (below): exact-lap matches 18% -> 52%, no call before the team 75% -> 34%; safety-car response still does not tell stop from stay (17% vs 17%) |
 | | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | planned, later (added 2026-12-09) |
 | 6 Polish | 21. Model cards, README, write-up | not started |
 
@@ -55,7 +55,7 @@ the test reference were updated deliberately in step 11; everything else is stil
 | 0c DNF (logistic, recency 12) | Brier skill vs season-to-date | +0.040 | 0 |
 | 1 lap time (XGBoost shape) | MAE s | 1.673 | constant lap 1.787 |
 | 2 degradation (poly d=2, per-track terms in fit) | lap-shape MAE s | 0.535 | per-compound slope 0.836 |
-| Strategy backtest | stop count / first-stop error | 0.636 / 7.65 laps (step 11: 0.636 / 8.02; step 12: 0.667 / 8.92) | historical 0.545 / 6.63 |
+| Strategy backtest | stop count / first-stop error | 0.697 / 5.55 laps after the stop-timing calibration (step 11: 0.636 / 8.02; step 12: 0.667 / 8.92; step 13: 0.697 / 8.91) | historical 0.576 / 6.61 |
 | Strategy backtest | compounds used / compound order | 0.697 / 0.030 (step 11: 0.667 / 0.364; step 12: 0.788 / 0.515) | historical 0.727 / 0.364 |
 | Replay | Spearman (structural engine) | 0.576 (0.561 after step 13's drive-through fix) | grid 0.785 |
 | Replay, multi-car (step 13) | Spearman / position MAE, all classified finishers | 0.846 / 1.93 | grid 0.811 / 2.58 |
@@ -311,16 +311,61 @@ Notes for the next steps:
   stop under a safety car rarely pays in its world. Next: calibrate tyre wear / stop timing to real team
   stops (walk-forward) before the RL policy (step 20), then re-run this evaluation. `tests/test_live_eval.py`
   (4 scoring tests on made-up calls).
+- First-stop bias fix (stop-timing calibration, after step 19). Diagnosis: Model 2 is NOT the cause.
+  Residuals (actual - predicted lap time, relative to each stint's first 3 laps, test races) stay within
+  +0.1..+0.27 s up to stint lap 17 for M/H and turn negative for long stints (soft -0.7 / -1.5 s at laps
+  18-22 / 23-27): long stints are only run on sets that are still good, and the cliff never appears in
+  lap times because teams stop before it. By lap times alone the late stop really is fastest; teams pay
+  for the undercut, clean air and cliff risk. So the cost they act on is learned from their choices
+  (revealed preference, like the step-11 start term):
+  - `models/stop_timing.py`: extra cost theta_c x (tyre age / 10)^2 s per lap on compound c. Choice
+    model over every timing of each top-10 finisher's own compound sequence and stop count (all-slick,
+    1-2 stops, all stops under green, stints >= 6 laps), costed with Model 2; theta and tau by maximum
+    likelihood (analytic gradient, L-BFGS-B). Walk-forward (`fit_for(d, r, m2)`: races before r costed
+    with race r's Model 2). Typical fit: S 0.29-0.41, M 0.17-0.32, H 0.05-0.11, tau ~7.5 s. theta and tau
+    trade off within one race length (equal likelihood on made-up data), so tests check the implied
+    stop lap, not the parameters.
+  - `simulator.fit_count_penalty`: the age term made 2 stops too attractive (stop count 0.667 -> 0.583),
+    so a cost per stop beyond the first is learned from earlier races' top-10 stop counts:
+    P(2+ stops) = sigmoid((raw best 1-stop - best 2-stop cost - per_stop) / tau), tau bounded to
+    0.5-60 s (a flat share sends it to infinity). ~3.6 s by race 50, ~6.4 s by race 72.
+  - Used for strategy only (never lap-time predictions): `simulator.recommend(stop_cost=, count_penalty=)`,
+    the backtest (`stop_cal=True`), saved models (`stop_cost`, `count_penalty` in train_final; older
+    saved versions lack them, so retrain once), `predict`, and the live engine. In the engine it is a
+    preference cost: it enters every car's single-car plan costs and the chosen car's result (its
+    candidates' extra cost relative to its cheapest option, plus the per-stop cost), but simulated lap
+    times stay Model 2. Putting it into everyone's simulated lap times (first try) counted the undercut
+    twice (rivals on old tyres artificially slow): engine first BOX a median 7 laps early, 2.9 s per call.
+  - Strategy backtest, 36 simulated test races (before -> after; historical): stop count 0.667 -> 0.667
+    (0.556), compounds 0.778 -> 0.750 (0.694), order 0.472 -> 0.500 (0.333), first-stop error 9.01 ->
+    5.63 laps (6.53): beats the historical baseline for the first time. Reference window (33 races to
+    race 68): 0.697 -> 0.697, 0.788 -> 0.788, 0.515 -> 0.545, 8.91 -> 5.55. Only strategy parts of the
+    reference changed (tests/reference updated, see tests/test_backtest.py).
+  - Live evaluation (before -> after; calibrated pre-race plan in brackets): team stops with a BOX call
+    on the stop lap 18% -> 52% [5%], within 2 laps before 24% -> 57% [27%]; BOX episodes with a team stop
+    within 2 laps 25% -> 25% [29%]; first stop within 2 laps 5% -> 19% [30%, plan median +1 lap vs +8
+    before], no BOX call before the team's first stop 75% -> 34%, earlier 20% -> 47% (median 7 laps
+    early when it does call first); under SC/VSC the engine says BOX 7% -> 17% (teams 28%), but equally
+    when the team stopped (17%) and stayed out (17%); 1.9 s per call.
+  - Left open: the engine's early calls (median 7 laps before the team when it calls first, precision
+    ~25%) and its safety-car response, which does not yet tell a good stop from a bad one.
+  `tests/test_stop_timing.py` (6 tests).
 - Step 20 (RL policy) design notes: state = lap, position, gaps ahead/behind, compound, tyre age, stops
   made, SC/VSC status, laps left; actions = stay out / pit for S, M, H; reward = finishing position
   (penalty if the two-compound rule is not met); one learning car, others on the recommended plans;
-  start with fitted Q-iteration using gradient boosting (no new libraries). Fix the first-stop bias
-  first, or the agent will learn the simulator's flaw. Compare with the search-based engine (step 17)
+  start with fitted Q-iteration using gradient boosting (no new libraries). The first-stop bias is fixed (stop-timing
+  calibration); the engine's early calls and SC response remain to beat. Compare with the search-based engine (step 17)
   and with team decisions in the replay evaluation (step 19).
 - `.gitignore` had `models/`, which also matched `pitgenius/models/`: the model code was missing from
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-09**: First-stop bias fixed with a learned stop-timing calibration.
+  - Commit `07c8271` (step 19).
+  - `pitgenius/models/stop_timing.py`, `simulator.fit_count_penalty` and `recommend(stop_cost=, count_penalty=)`,
+    backtest/registry/predict/engine wiring, `tests/test_stop_timing.py`; strategy parts of
+    `tests/reference/` updated; engine test restated.
 
 - **2026-12-09**: Phase 5 step 19 done (replay evaluation of the live engine).
   - Commit `adaa584` (step 18).
