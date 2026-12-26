@@ -1,7 +1,8 @@
 """Replay evaluation of the live strategy engine (step 19).
 
 Every dry test race the simulator runs on (simulator.sim_races) is replayed; for the first n cars on
-the grid the engine makes its call at every lap, using only what was known then. The team's real
+the grid the engine makes its call at every lap, using only what was known then, and again mid-lap when a
+SC / VSC is called (if the car can still reach the pit entry on that lap). The team's real
 remaining plan (known only in hindsight) is evaluated alongside in the same simulation, never chosen.
 
 Measures, against what the teams did (tyre stops of the pit table):
@@ -10,7 +11,10 @@ Measures, against what the teams did (tyre stops of the pit table):
     (precision); the pre-race plan's stop laps as the baseline;
   - first stop: engine's first BOX lap and the pre-race plan's first stop vs the team's first stop
     (earlier / within 2 laps / later);
-  - safety cars: for each SC / VSC period and car, did the engine say BOX during it, did the team stop;
+  - safety cars: for each SC / VSC period and car, did the engine say BOX in a call made under it (from
+    the mid-lap call when it was called), did the team stop;
+  - box window: at the call 1 and 5 laps before each team stop, is the stop inside the engine's window
+    (first-stop laps as good as the best plan, within 0.1 places and 1 s), and how wide is it;
   - value by the simulator's own judgement: expected finishing position of the engine's call minus that
     of the team's real plan, both from the same simulation (biased towards the engine: it is the model
     the engine optimises against).
@@ -31,13 +35,13 @@ KS = (0, 2, 5)
 
 def _race(args):
     """Worker: all calls for one race. Returns (rows, meta)."""
-    r, n_drivers = args
+    r, n_drivers, diag_scales = (*args, ())[:3]
     import warnings
     warnings.filterwarnings("ignore")
     from .. import dataset, racesim, simulator
     from ..config import COMP_CODE
     from ..models import degradation, pitloss
-    from .engine import Engine, context
+    from .engine import TIE, Engine, can_still_pit, context
     from .feed import ReplayFeed
     from .state import RaceState
 
@@ -55,29 +59,45 @@ def _race(args):
     for i, n in enumerate(s.drivers):
         ps = [int(p) for p in stops[i] if p >= 0]
         team[int(n)] = (ps, [code_comp[int(c)] for c in comps[i][1:1 + len(ps)]])
-    eng, st = Engine(ctx), RaceState()
+    eng, st = Engine(ctx, diag_scales=diag_scales), RaceState()
     rows, n_calls, official = [], 0, {}
     for m in ReplayFeed(d, r):
+        before = st.official
         st.update(m)
         if m.kind == "lap":
             official.setdefault(m.data["lap_number"], st.official)     # status when the leader completed the lap
-        if m.kind != "lap" or m.data["driver_number"] not in drivers:
+        if m.kind == "lap" and m.data["driver_number"] in drivers:
+            due = [m.data["driver_number"]]
+            trigger = "lap"
+        elif m.kind == "race_control" and st.official in ("SC", "VSC") and st.official != before:
+            due = [n for n in drivers if can_still_pit(st, n, m.t)]      # mid-lap: may it box this lap?
+            trigger = "status"
+        else:
             continue
-        drv, L = m.data["driver_number"], m.data["lap_number"]
-        ps, cs = team[drv]
-        rest = [(p, c) for p, c in zip(ps, cs) if p > L]
-        plan = (tuple(p for p, _ in rest), tuple(c for _, c in rest))
-        c = eng.decide(st, drv, extra=[plan])
-        n_calls += 1
-        if c is None:
-            continue
-        tm = c["extra"][0] if c["extra"] else None
-        rows.append({"race_order": r, "driver_number": drv, "lap": L, "status": c["status"], "position": c["position"],
-                     "box": c["call"].startswith("BOX"), "call_pos": c["expected_position"],
-                     "box_pos": c["box_now"]["expected_position"] if c["box_now"] else np.nan,
-                     "stay_pos": c["stay_out"]["expected_position"] if c["stay_out"] else np.nan,
-                     "team_pos": tm["expected_position"] if tm else np.nan,
-                     "team_boxes_next": bool(plan[0][:1] == (L + 1,))})
+        for drv in due:
+            L = st.cars[drv].laps
+            ps, cs = team[drv]
+            rest = [(p, c) for p, c in zip(ps, cs) if p > L]
+            plan = (tuple(p for p, _ in rest), tuple(c for _, c in rest))
+            c = eng.decide(st, drv, extra=[plan])
+            n_calls += 1
+            if c is None:
+                continue
+            tm = c["extra"][0] if c["extra"] else None
+            rows.append({"race_order": r, "driver_number": drv, "lap": L, "trigger": trigger, "status": c["status"],
+                         "position": c["position"], "box": c["call"].startswith("BOX"), "call_pos": c["expected_position"],
+                         "box_pos": c["box_now"]["expected_position"] if c["box_now"] else np.nan,
+                         "stay_pos": c["stay_out"]["expected_position"] if c["stay_out"] else np.nan,
+                         "team_pos": tm["expected_position"] if tm else np.nan,
+                         "team_boxes_next": bool(plan[0][:1] == (L + 1,)),
+                         "window_lo": c["window"][0] if c["window"] else np.nan,
+                         "window_hi": c["window"][1] if c["window"] else np.nan})
+            for sc in diag_scales:
+                box_ = [o["by_scale"][sc] for o in c["options"] if o["stops"][:1] == [L + 1]]
+                stay = [o["by_scale"][sc] for o in c["options"] if o["stops"][:1] != [L + 1]]
+                key = lambda x: (round(x[0] / TIE), x[1])
+                b, s_ = min(box_, key=key, default=(np.nan, np.nan)), min(stay, key=key, default=(np.nan, np.nan))
+                rows[-1].update({f"box_pos_{sc}": b[0], f"box_t_{sc}": b[1], f"stay_pos_{sc}": s_[0], f"stay_t_{sc}": s_[1]})
     periods = []
     run = None
     for lap in sorted(official):
@@ -97,14 +117,14 @@ def _race(args):
 
 def _episodes(g):
     """Box laps (lap + 1) of the first call of each run of BOX calls."""
-    g = g.sort_values("lap")
+    g = g.sort_values("lap", kind="stable")
     start = g.box & ~g.box.shift(1, fill_value=False)
     return (g.lap[start] + 1).tolist()
 
 
 def summarise(calls, metas):
     """Tables from all calls (DataFrame) and per-race meta."""
-    rec_rows, prec_rows, first_rows, sc_rows = [], [], [], []
+    rec_rows, prec_rows, first_rows, sc_rows, win_rows = [], [], [], [], []
     for meta in metas:
         r, n = meta["race_order"], meta["race_laps"]
         for drv, team_stops in meta["team_stops"].items():
@@ -118,6 +138,14 @@ def summarise(calls, metas):
             for p in stops:
                 rec_rows.append({**{f"engine_k{k}": any(p - k <= b <= p for b in box_laps) for k in KS},
                                  **{f"plan_k{k}": any(abs(q - p) <= k for q in meta["plan_stops"]) for k in KS}})
+            if "window_lo" in g:
+                for p in stops:
+                    for k in (1, 5):
+                        w = g[g.lap == p - k].head(1)                    # the call made at the line, k laps before
+                        if len(w):
+                            lo, hi = w.window_lo.iloc[0], w.window_hi.iloc[0]
+                            win_rows.append({"k": k, "inside": bool(lo <= p <= hi) if pd.notna(lo) else False,
+                                             "width": hi - lo + 1 if pd.notna(lo) else np.nan})
             for b in ep:
                 prec_rows.append({"who": "engine", **{f"k{k}": any(abs(b - p) <= k for p in team_stops) for k in KS}})
             for q in meta["plan_stops"]:
@@ -128,7 +156,8 @@ def summarise(calls, metas):
                 e1 = before[0] if before else None
                 first_rows.append({"team": p1, "engine": e1, "plan": meta["plan_stops"][0] if meta["plan_stops"] else None})
             for per in meta["periods"]:
-                in_per = g[(g.lap >= per["start"]) & (g.lap <= per["end"])]
+                # calls made under this period: from its first lap, or mid-lap when it was called
+                in_per = g[(g.lap >= per["start"] - 1) & (g.lap <= per["end"]) & (g.status == per["kind"])]
                 if in_per.empty:
                     continue
                 sc_rows.append({"kind": per["kind"], "engine_box": bool(in_per.box.any()),
@@ -156,6 +185,8 @@ def summarise(calls, metas):
                        "agreement": float((sc.team_stop == sc.engine_box).mean()) if len(sc) else None,
                        "engine_box_when_team_stopped": float(sc[sc.team_stop].engine_box.mean()) if sc.team_stop.any() else None,
                        "engine_box_when_team_stayed": float(sc[~sc.team_stop].engine_box.mean()) if (~sc.team_stop).any() else None},
+        "box_window": ({f"k={k}": {"team_stop_inside": float(w.inside.mean()), "median_width_laps": float(w.width.median())}
+                        for k, w in pd.DataFrame(win_rows).groupby("k")} if win_rows else None),
         "simulator_judged": {"mean_team_minus_engine_positions": float(diff.mean()),
                              "share_engine_better_by_0.25": float((diff > 0.25).mean()),
                              "share_team_better_by_0.25": float((diff < -0.25).mean()),
@@ -164,7 +195,7 @@ def summarise(calls, metas):
     return out
 
 
-def run(n_drivers=5, workers=None, races=None, out_dir=OUT_DIR, log=print):
+def run(n_drivers=5, workers=None, races=None, out_dir=OUT_DIR, log=print, diag_scales=()):
     from .. import dataset, simulator
     d = dataset.load()
     rs = [int(r) for r in simulator.sim_races(d).race_order] if races is None else list(races)
@@ -175,7 +206,7 @@ def run(n_drivers=5, workers=None, races=None, out_dir=OUT_DIR, log=print):
     log(f"live engine evaluation: {len(rs)} races, first {n_drivers} cars on the grid, {workers} workers")
     rows, metas = [], []
     with ProcessPoolExecutor(workers) as ex:
-        for rr, meta in ex.map(_race, [(r, n_drivers) for r in rs]):
+        for rr, meta in ex.map(_race, [(r, n_drivers, tuple(diag_scales)) for r in rs]):
             rows += rr
             metas.append(meta)
             log(f"  race {meta['race_order']}: {meta['calls']} calls, {meta['seconds']:.0f} s")

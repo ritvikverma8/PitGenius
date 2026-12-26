@@ -38,6 +38,13 @@ TRAFFIC_GAP = 1.0       # s, laps started this close behind another car are not 
 MIN_GAP = simulator.MIN_STINT    # laps between two stops still to come
 SLOW_LAP = 2.0          # s, a lap of the chosen car this much slower than expected counts as slowed for everyone
 TIE = 0.02              # expected positions closer than this are a tie
+COVER_GAP = 3.0         # s, a rival this close ahead covers the chosen car's stop ...
+COVER_WINDOW = 8        # ... if its own next stop was due within this many laps after it
+PIT_ENTRY_MARGIN = 5.0  # s before the line: a car this close to the end of its lap can no longer box on it
+WINDOW_POS = 0.1        # box window: first-stop laps within this many expected positions ...
+WINDOW_TIME = 1.0       # ... and this many seconds of the best plan
+PREF_SCALE = 1.0        # share of the learned tyre-age / per-stop cost added to the chosen car's race time
+SC_WINDOW = 12          # laps: a stop due this soon after a SC / VSC lap is made under it instead
 STATUS_CODE = {"GREEN": 0, "SC": 1, "VSC": 2}
 
 
@@ -221,13 +228,35 @@ def live_pace(ctx, state, k=None, window=None, rows=None):
     return base, obs
 
 
+def sc_adapt(P, status, L, window=None):
+    """Plans that react to a neutralisation: in each scenario b, a car whose next stop q (after lap L+1)
+    is due within `window` laps after a SC / VSC lap t (L+1 <= t < q) makes that stop at the end of the
+    first such lap instead; its later stops stay where they were (they only get further away).
+    Without this a plan is a fixed list of laps, and staying out gets no value from a safety car to come.
+    P: [B, N, MAX_STOPS] stop laps (-1 none); status: [B, laps] lap status codes."""
+    window = SC_WINDOW if window is None else window
+    P = P.copy()
+    q = P[:, :, 0]                                            # [B, N]
+    t = np.arange(status.shape[1])
+    neutral = status != 0                                     # [B, laps]
+    for j in range(P.shape[1]):
+        qj = q[:, j]
+        lo = np.maximum(L + 1, qj - window)
+        ok = neutral & (t[None, :] >= lo[:, None]) & (t[None, :] < qj[:, None]) & (qj[:, None] > L + 1)
+        has = ok.any(1)
+        P[has, j, 0] = ok[has].argmax(1)
+    return P
+
+
 def _lap_time(ctx, base_i, comp, age):
     return base_i + racesim._tyre_cost(ctx.s.cost, np.array([COMP_CODE[comp]]), np.array([float(age)]))[0]
 
 
 class Engine:
-    def __init__(self, ctx, n_scen=N_SCEN, horizon=HORIZON, seed=SEED):
+    def __init__(self, ctx, n_scen=N_SCEN, horizon=HORIZON, seed=SEED, pref_scale=None, diag_scales=()):
         self.ctx, self.n_scen, self.horizon, self.seed = ctx, n_scen, horizon, seed
+        self.pref_scale = PREF_SCALE if pref_scale is None else pref_scale
+        self.diag_scales = tuple(diag_scales)      # also score the options at these scales (for tuning)
 
     def _present(self, state, L, base, eloss, loss_now):
         """Per car (s.drivers order): T at the end of lap L, tyre and age then, compounds used,
@@ -370,6 +399,22 @@ class Engine:
             C[k * S:(k + 1) * S, i_me, :1 + len(cs)] = [COMP_CODE[mine["comp"]]] + [COMP_CODE[x] for x in cs]
             P[k * S:(k + 1) * S, i_me, :] = -1
             P[k * S:(k + 1) * S, i_me, :len(st_)] = st_
+        # rivals cover: a car up to COVER_GAP ahead whose next stop is within COVER_WINDOW laps after the
+        # chosen car's stop moves its stops forward so that it stops the lap after (no free undercut)
+        for k, (_, st_, _) in enumerate(cands):
+            if not st_:
+                continue
+            p = st_[0]
+            for j, c in enumerate(cars):
+                if j == i_me or not isinstance(c, dict) or not c["stops"]:
+                    continue
+                q = c["stops"][0]
+                if 0 < T0[i_me] - T0[j] <= COVER_GAP and p < q <= p + COVER_WINDOW and p + 1 < n:
+                    ss = [x - (q - p - 1) for x in c["stops"][:racesim.MAX_STOPS]]
+                    P[k * S:(k + 1) * S, j, :len(ss)] = ss
+        team_rows = P[n_own * S:, i_me].copy()                 # plans given as extra are kept as they are
+        P = sc_adapt(P, np.tile(status, (K, 1)), L)
+        P[n_own * S:, i_me] = team_rows
         sc_run = np.full(B, elapsed if state.official == "SC" else 0)
         start = racesim.Start(lap=L, T=np.tile(T0, (B, 1)), alive=np.tile(alive, (B, 1)), sc_run=sc_run)
         s_live = racesim.Setup(**{**s.__dict__, "base": base})
@@ -388,32 +433,73 @@ class Engine:
         pen -= pen[:n_own].min()                     # only differences between the car's own options matter
         raw_pos = pos[:, i_me].reshape(K, S).mean(1)
         others = np.delete(np.where(np.isfinite(Tf), Tf, np.nan), i_me, axis=1)
-        T_me = Tf[:, i_me] + np.repeat(pen, S)
-        pos_me = 1 + (others < T_me[:, None]).sum(1)
-        exp_pos = pos_me.reshape(K, S).mean(1)
-        exp_t = (T_me - np.nanmin(others, 1)).reshape(K, S).mean(1)     # margin to the best other car
+        best_other = np.nanmin(others, 1)
+
+        def score(scale):
+            T_me = Tf[:, i_me] + np.repeat(scale * pen, S)
+            return ((1 + (others < T_me[:, None]).sum(1)).reshape(K, S).mean(1),
+                    (T_me - best_other).reshape(K, S).mean(1))      # expected position, margin to the best other car
+        exp_pos, exp_t = score(self.pref_scale)
+        diag = {sc: score(sc) for sc in self.diag_scales}
         order = sorted(range(n_own), key=lambda k: (round(exp_pos[k] / TIE), exp_t[k]))
         label = lambda st_, cs: " ".join(f"L{p}->{COMP_LETTER[c]}" for p, c in zip(st_, cs)) or "no more stops"
         option = lambda k: {"stops": list(cands[k][1]), "compounds": list(cands[k][2]), "plan": label(cands[k][1], cands[k][2]),
                             "expected_position": float(exp_pos[k]), "expected_margin_s": float(exp_t[k]),
-                            "expected_position_raw": float(raw_pos[k]), "tyre_age_cost_s": float(pen[k]),
-                            "single_car_cost": float(cands[k][0])}
+                            "expected_position_raw": float(raw_pos[k]), "tyre_age_cost_s": float(self.pref_scale * pen[k]),
+                            "single_car_cost": float(cands[k][0]),
+                            **({"by_scale": {sc: (float(p_[k]), float(t_[k])) for sc, (p_, t_) in diag.items()}} if diag else {})}
         options = [option(k) for k in order]
         best = options[0]
         box = bool(best["stops"]) and best["stops"][0] == L + 1
         box_opts = [o for o in options if o["stops"][:1] == [L + 1]]
         stay_opts = [o for o in options if o["stops"][:1] != [L + 1]]
         pos_now = [c.number for c in state.order()].index(driver) + 1
+        window = box_window(options, best)
         return {"lap": L, "driver": me.driver, "driver_number": driver, "position": pos_now,
                 "compound": mine["comp"], "tyre_age": mine["age"], "status": state.official,
                 "call": f"BOX -> {COMP_LETTER[best['compounds'][0]]}" if box else "STAY OUT",
                 "plan": best["plan"], "expected_position": best["expected_position"],
                 "box_now": box_opts[0] if box_opts else None, "stay_out": stay_opts[0] if stay_opts else None,
-                "options": options, "pace_adjustment": pace_adj.get(driver),
+                "options": options, "window": window, "pace_adjustment": pace_adj.get(driver),
                 "extra": [option(k) for k in range(n_own, K)]}
+
+
+def can_still_pit(state, n, t):
+    """Whether car n, mid-lap at time t, can still be told to box at the end of the lap it is on (a call
+    made when a SC / VSC is called mid-lap): not in the pit lane, and over PIT_ENTRY_MARGIN s from the line
+    by its last lap time."""
+    c = state.cars.get(n)
+    if c is None or c.retired or c.in_pit or c.laps < 2 or c.laps not in c.crossings or not c.last_lap:
+        return False
+    return (t - c.crossings[c.laps]).total_seconds() < c.last_lap - PIT_ENTRY_MARGIN
+
+
+def box_window(options, best, pos_tol=None, time_tol=None):
+    """Laps of the next stop that are as good as the best plan's, within pos_tol expected positions and
+    time_tol s: the run of such first-stop laps around the best one, [first, last]; None if the best
+    plan makes no more stops. The model's cost of timing is flat over a few laps, so the window says more
+    than the single lap of the call."""
+    pos_tol = WINDOW_POS if pos_tol is None else pos_tol
+    time_tol = WINDOW_TIME if time_tol is None else time_tol
+    if not best["stops"]:
+        return None
+    by_lap = {}
+    for o in options:
+        if o["stops"]:
+            p = o["stops"][0]
+            if p not in by_lap or (o["expected_position"], o["expected_margin_s"]) < by_lap[p]:
+                by_lap[p] = (o["expected_position"], o["expected_margin_s"])
+    good = lambda p: p in by_lap and by_lap[p][0] <= best["expected_position"] + pos_tol \
+        and by_lap[p][1] <= best["expected_margin_s"] + time_tol
+    lo = hi = best["stops"][0]
+    while good(lo - 1):
+        lo -= 1
+    while good(hi + 1):
+        hi += 1
+    return [lo, hi]
 
 
 def format_call(c):
     fmt = lambda o: "-" if o is None else f"P{o['expected_position']:.2f} ({o['plan']})"
     return (f"L{c['lap']:>2} P{c['position']:<2} {COMP_LETTER.get(c['compound'], '?')}{int(c['tyre_age']):<2} {c['status']:<5} "
-            f"{c['call']:<10} plan {c['plan']:<22} | box now {fmt(c['box_now'])} | stay out {fmt(c['stay_out'])}")
+            f"{c['call']:<10} plan {c['plan']:<22} window {'-' if not c.get('window') else 'L%d-L%d' % tuple(c['window'])} | box now {fmt(c['box_now'])} | stay out {fmt(c['stay_out'])}")

@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from ..config import COMP_LETTER
-from .engine import Engine, context
+from .engine import Engine, can_still_pit, context
 from .feed import ReplayFeed
 from .state import RaceState, hmm_params
 
@@ -44,7 +44,8 @@ def _call(c):
     return {"lap": c["lap"], "position": c["position"], "c": _letter(c["compound"]), "age": int(c["tyre_age"]),
             "status": c["status"], "call": c["call"], "plan": c["plan"], "pos": round(c["expected_position"], 2),
             "box": opt(c["box_now"]), "stay": opt(c["stay_out"]), "pace": c["pace_adjustment"],
-            "options": [opt(o) for o in c["options"][:TOP_OPTIONS]]}
+            "options": [opt(o) for o in c["options"][:TOP_OPTIONS]], "window": c.get("window"),
+            "mid": False}
 
 
 def default_drivers(d, r, n=3):
@@ -69,7 +70,14 @@ def export(d, r, drivers=None, out_dir=OUT_DIR, log=print):
             if lead > done:
                 done = lead
                 screens.append(_screen(st.snapshot()))
+        before = st.official
         st.update(m)
+        if m.kind == "race_control" and eng and st.official in ("SC", "VSC") and st.official != before:
+            for n in calls:                     # SC / VSC called mid-lap: new calls for the lap the cars are on
+                if can_still_pit(st, n, m.t):
+                    c = eng.decide(st, n)
+                    if c:
+                        calls[n].append({**_call(c), "mid": True})
         if m.kind == "lap":
             lead = max(c.laps for c in st.cars.values())
             if lead > done and all(c.laps >= lead or c.retired for c in st.cars.values()):

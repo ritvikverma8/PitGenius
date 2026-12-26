@@ -602,8 +602,9 @@ python website/build_data.py</pre></div>`}`;
       box.innerHTML = `<div class="section-head"><h2>Strategy engine</h2>
           <div class="btn-group" role="group" aria-label="Driver">${rp.drivers.map((x) => `<button class="btn ${x.n === sel ? "active" : ""}" data-drv="${x.n}">${esc(x.d)}</button>`).join("")}</div></div>
         ${call ? `<div class="call-big ${call.call.startsWith("BOX") ? "box" : ""}">${esc(call.call)}</div>
-          <p class="muted small">Call made at the end of lap ${call.lap} (P${call.position}, ${esc(COMPOUND[call.c] || call.c)} ${call.age} laps old${call.status !== "GREEN" ? ", " + esc(STATUS_LABEL[call.status] || call.status) : ""}).
-          Plan: <b>${esc(call.plan)}</b>, expected finish P${fmt(call.pos, 2)}${call.pace !== null && call.pace !== undefined ? `; pace vs pre-race ${call.pace > 0 ? "+" : ""}${fmt(call.pace, 2)} s/lap` : ""}.</p>
+          <p class="muted small">${call.mid ? `Call updated during lap ${call.lap + 1}, when the ${esc(STATUS_LABEL[call.status] || call.status)} was called` : `Call made at the end of lap ${call.lap}`} (P${call.position}, ${esc(COMPOUND[call.c] || call.c)} ${call.age} laps old${call.status !== "GREEN" && !call.mid ? ", " + esc(STATUS_LABEL[call.status] || call.status) : ""}).
+          Plan: <b>${esc(call.plan)}</b>, expected finish P${fmt(call.pos, 2)}${call.pace !== null && call.pace !== undefined ? `; pace vs pre-race ${call.pace > 0 ? "+" : ""}${fmt(call.pace, 2)} s/lap` : ""}.
+          ${call.window ? `Box window: laps ${call.window[0]}${call.window[1] > call.window[0] ? "–" + call.window[1] : ""} (stopping on any of them is within 0.1 places and 1 s of the best plan).` : ""}</p>
           <div class="facts" style="margin-top:12px">
             <div><div class="fact-label">Box this lap</div><div class="fact-value">${opt(call.box)}</div></div>
             <div><div class="fact-label">Stay out</div><div class="fact-value">${opt(call.stay)}</div></div></div>

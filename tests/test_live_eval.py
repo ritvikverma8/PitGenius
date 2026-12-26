@@ -25,12 +25,16 @@ class Scoring(unittest.TestCase):
     def setUp(self):
         laps = list(range(2, 50))
         # car 1: team stops at 20 and 40; engine says box on calls 17-18 (box laps 18-19) and 39 (box lap 40)
-        a = calls_for(1, 1, laps, {17, 18, 39}, team_boxes={20, 40})
-        # car 2: team stops at 30 under a safety car (laps 29-31); engine says box on call 29 (box lap 30)
-        b = calls_for(1, 2, laps, {29}, status={29: "SC", 30: "SC", 31: "SC"}, team_boxes={30})
+        sc = {29: "SC", 30: "SC", 31: "SC"}
+        a = calls_for(1, 1, laps, {17, 18, 39}, status=sc, team_boxes={20, 40})
+        # car 2: team stops at 29 under a safety car (laps 29-31), called while the car was on lap 29:
+        # the engine says box in the mid-lap call made after lap 28 (box lap 29)
+        b = calls_for(1, 2, laps, set(), status=sc, team_boxes={29})
+        mid = calls_for(1, 2, [28], {28}, status={28: "SC"}, team_boxes={29})
+        b = pd.concat([b[b.lap <= 28], mid, b[b.lap > 28]], ignore_index=True)
         self.calls = pd.concat([a, b], ignore_index=True)
         self.metas = [{"race_order": 1, "race_laps": 50, "plan_stops": [25], "plan": "M-H",
-                       "team_stops": {1: [20, 40], 2: [30]},
+                       "team_stops": {1: [20, 40], 2: [29]},
                        "periods": [{"kind": "SC", "start": 29, "end": 31}]}]
 
     def test_episodes(self):
@@ -40,13 +44,13 @@ class Scoring(unittest.TestCase):
     def test_recall_precision(self):
         out = summarise(self.calls, self.metas)
         self.assertEqual(out["team_stops"], 3)
-        # stop 20: box laps 18, 19 within 2 before (not 0); stop 40: exact; stop 30: exact
+        # stop 20: box laps 18, 19 within 2 before (not 0); stop 40: exact; stop 29: exact (mid-lap call)
         self.assertAlmostEqual(out["stop_recall"]["engine"]["k=0"], 2 / 3)
         self.assertAlmostEqual(out["stop_recall"]["engine"]["k=2"], 1.0)
-        # episodes 18 (stop 20 within 2), 40 (exact), 30 (exact)
+        # episodes 18 (stop 20 within 2), 40 (exact), 29 (exact)
         self.assertAlmostEqual(out["box_precision"]["engine"]["k=0"], 2 / 3)
         self.assertAlmostEqual(out["box_precision"]["engine"]["k=2"], 1.0)
-        # plan stop 25: 5 laps from 20 and 30
+        # plan stop 25: 5 laps from 20, 4 from 29
         self.assertAlmostEqual(out["stop_recall"]["plan"]["k=2"], 0.0)
         self.assertAlmostEqual(out["stop_recall"]["plan"]["k=5"], 2 / 3)
 

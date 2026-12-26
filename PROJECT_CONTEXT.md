@@ -35,7 +35,7 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 16. Live race state + online HMM | done: `pitgenius/live/state.py`; online SC/VSC macro F1 0.688 (0.724 with one lap of hindsight; offline Viterbi 0.815); `replay <race> --screen N` |
 | | 17. Live strategy engine (search in the multi-car simulator) | done: `pitgenius/live/engine.py`, `replay <race> --driver VER`; ~0.6 s per call; quality of the calls is measured in step 19 |
 | | 18. Live view | done: `pitgenius/live/export.py` (`replay <race> --export`), website Replay page (`#/replay/<race>[/<lap>]`) |
-| | 19. Replay evaluation | done: `pitgenius/live/evaluate.py`, `python -m pitgenius evaluate-live`; the engine stopped too late (no BOX call before the team's first stop in 75% of cars). Fixed by the stop-timing calibration (below): exact-lap matches 18% -> 52%, no call before the team 75% -> 34%; safety-car response still does not tell stop from stay (17% vs 17%) |
+| | 19. Replay evaluation | done: `pitgenius/live/evaluate.py`, `python -m pitgenius evaluate-live`; the engine stopped too late (no BOX call before the team's first stop in 75% of cars). Fixed by the stop-timing calibration (below): exact-lap matches 18% -> 52%. Engine v3 (below): safety-car response now tells stop from stay (BOX 72% when the team stopped, 12% when it stayed; was 17% / 17%); early calls only partly fixed (first-stop median -7 -> -5 laps); calls now carry a box window |
 | | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | planned, later (added 2026-12-09) |
 | 6 Polish | 21. Model cards, README, write-up | not started |
 
@@ -350,16 +350,61 @@ Notes for the next steps:
   - Left open: the engine's early calls (median 7 laps before the team when it calls first, precision
     ~25%) and its safety-car response, which does not yet tell a good stop from a bad one.
   `tests/test_stop_timing.py` (6 tests).
+- Engine v3: early calls and safety-car response (2026-12-27). Diagnosis from the v2 calls:
+  - SC: on laps where the team boxed next lap under SC/VSC the engine already agreed 75% of the time. The
+    17% / 17% came from timing: calls were only made at the line, most SC stops are made on the lap the
+    SC is called, and at the last crossing the status was still green.
+  - Early calls: BOX on 16.5% of green laps (~5-lap runs), median gain of BOX over the best stay-out plan
+    0.05 places, a quarter exact ties; a margin on positions or seconds cuts recall without raising
+    precision. Model 2 is unbiased within stints (residual slope vs tyre age ~0 for S/M/H, 8 races).
+    Scaling the learned tyre-age cost (lambda 0-1) does not move the median either (-7 even at 0, where
+    the engine mostly never calls). In the engine's model the cost of timing is flat: any first stop in a
+    window of a few laps is within ~0.1 places / 1 s, and the tie-break picked the earliest.
+  - Changes (`live/engine.py`, `live/evaluate.py`, `live/export.py`):
+    - mid-lap calls: when a SC / VSC is called, new calls for the tracked cars for the lap they are on,
+      if they are more than 5 s (`PIT_ENTRY_MARGIN`) from the line by their last lap time
+      (`can_still_pit`); in the evaluation and in replay exports (`"mid": true`, shown on the Replay page);
+    - `sc_adapt`: in every scenario a car (chosen car and rivals) whose next stop is due within 12 laps
+      (`SC_WINDOW`) after a SC/VSC lap makes it under that lap; the team's real plan (extra) is not adapted.
+      Without it a plan is a fixed list of laps and staying out gets no value from a safety car to come;
+    - rivals cover: a car up to 3 s ahead whose next stop is within 8 laps after the chosen car's stops the
+      lap after it (no measurable effect, kept for realism);
+    - `box_window`: the first-stop laps around the best plan within 0.1 places and 1 s, in every call
+      (`window`), printed by `format_call` and shown on the Replay page;
+    - `Engine(pref_scale=, diag_scales=)` and `evaluate.run(diag_scales=)` for tuning (default scale 1.0,
+      chosen on 14 races: lower scales or margins only trade recall for "never");
+    - SC table now counts calls made under the period (status = period kind, from the lap before it).
+  - Results, all 36 races (v2 -> v3; v2's SC figures use the old period definition, on the 14 tuning races
+    under the new one v2 was 29% / 7%): 9,740 calls (184 mid-lap), 1.8 s per call. Team stops with BOX
+    on the stop lap 52% -> 59%, within 2 laps 57% -> 63%; BOX episodes with a team stop within 2 laps
+    25% -> 30% (5 laps 40% -> 44%); first stop within 2 laps 19% -> 25%, earlier 47% -> 45%, never 34% ->
+    31%, median when earlier -7 -> -5 laps; SC/VSC (194 car x period, teams stopped 34%): BOX 72% when the
+    team stopped, 12% when it stayed (17% / 17%), agreement 64% -> 83%; box window at the call 1 lap
+    before a team stop contains it 65% (5 laps before: 33%), median width 2-3 laps.
+    Held-out 22 races (not used for tuning): SC 64% / 13%, agreement 80%; precision (2 laps) 30%; first
+    stop median -4 laps; window contains the stop 56% (1 lap before).
+  - Left open: early calls are a property of the model (flat timing cost), not of the decision rule;
+    better timing needs information the model lacks (why teams extend stints: traffic windows, rivals'
+    intentions). Candidate for the RL step or a learned "stop now" hazard from team choices.
+  `tests/test_engine.py` Reactions (sc_adapt, box_window); `tests/test_live_eval.py` updated (SC status the
+  same for all cars, a mid-lap call).
 - Step 20 (RL policy) design notes: state = lap, position, gaps ahead/behind, compound, tyre age, stops
   made, SC/VSC status, laps left; actions = stay out / pit for S, M, H; reward = finishing position
   (penalty if the two-compound rule is not met); one learning car, others on the recommended plans;
   start with fitted Q-iteration using gradient boosting (no new libraries). The first-stop bias is fixed (stop-timing
-  calibration); the engine's early calls and SC response remain to beat. Compare with the search-based engine (step 17)
+  calibration) and the SC response fixed (engine v3); the engine's early calls (flat timing cost) remain to beat. Compare with the search-based engine (step 17)
   and with team decisions in the replay evaluation (step 19).
 - `.gitignore` had `models/`, which also matched `pitgenius/models/`: the model code was missing from
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-27**: Engine v3: safety-car response fixed, early calls partly (see section 6).
+  - Base commit `1279f51`.
+  - `live/engine.py` (sc_adapt, rivals cover, box_window, can_still_pit, pref_scale), `live/evaluate.py`
+    (mid-lap SC/VSC calls, window metric, SC table), `live/export.py` and `website/app.js` (mid-lap calls,
+    window), tests; outputs/live_eval re-run (v2 summary kept as summary_cal_v2.json).
+  - Claude Code co-author lines turned off (user settings).
 
 - **2026-12-09**: First-stop bias fixed with a learned stop-timing calibration.
   - Commit `07c8271` (step 19).

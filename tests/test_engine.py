@@ -96,6 +96,25 @@ class Status(unittest.TestCase):
         self.assertEqual(int((st[:, 30] == 1).sum()), 10)     # future periods are kept
 
 
+class Reactions(unittest.TestCase):
+    def test_stop_moves_to_safety_car_lap(self):
+        # car 0: stop due at 20, SC on laps 14-15 -> stops at 14; car 1: due at 30, SC too far ahead -> stays;
+        # car 2: no stops; car 3: boxing next lap (11) -> unchanged
+        P = np.array([[[20, 40], [30, -1], [-1, -1], [11, 35]]])
+        status = np.zeros((1, 60), int)
+        status[0, 14:16] = 1
+        out = E.sc_adapt(P, status, L=10, window=12)
+        self.assertEqual(out[0, :, 0].tolist(), [14, 30, -1, 11])
+        self.assertEqual(out[0, :, 1].tolist(), [40, -1, -1, 35])
+        self.assertEqual(P[0, 0, 0], 20)                     # input untouched
+
+    def test_box_window(self):
+        o = lambda p, pos, t: {"stops": [p] if p else [], "expected_position": pos, "expected_margin_s": t}
+        opts = [o(15, 3.0, 10.0), o(16, 3.05, 10.5), o(17, 3.08, 10.9), o(18, 3.3, 12.0), o(14, 3.02, 11.5), o(None, 4.0, 20.0)]
+        self.assertEqual(E.box_window(opts, opts[0]), [15, 17])
+        self.assertIsNone(E.box_window(opts, opts[-1]))
+
+
 class RealRace(unittest.TestCase):
     """Abu Dhabi 2026, Norris: the team stopped at the end of lap 31 (soft -> medium)."""
     @classmethod
