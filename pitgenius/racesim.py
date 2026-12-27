@@ -108,7 +108,7 @@ def _draws(rng, shape, crn, kind):
     return np.tile(x, (crn,) + (1,) * (len(shape) - 1)) if crn > 1 else x
 
 
-def simulate(s, comps, stops, start_age, status, ovt_model, rng, retire_lap=None, start=None, crn=1):
+def simulate(s, comps, stops, start_age, status, ovt_model, rng, retire_lap=None, start=None, crn=1, policy=None):
     """Run B scenarios.
 
     comps:      [B, N, MAX_STOPS + 1] compound codes per stint (-1 unused)
@@ -119,6 +119,11 @@ def simulate(s, comps, stops, start_age, status, ovt_model, rng, retire_lap=None
     start:      None = from the grid; a Start = from the end of lap start.lap. comps[:, :, 0] is then the
                 compound on the car, start_age its tyre age and stops only the stops still to come.
     crn:        B is crn blocks that share their random draws (see _draws).
+    policy:     None, or an object deciding lap by lap for one car (step 20): attribute `car` (index) and
+                act(lap, view) -> (pit [B] bool, compound code [B]) to box at the end of `lap`; view holds the
+                state at the start of the lap (T, alive, comp, age, stops made, compounds used, status,
+                sc_run). That car's stops / comps beyond the first stint are ignored. Random draws do not
+                depend on the decisions, so the same rng gives the same luck to every policy.
     Returns (final cumulative time [B, N], finishing position [B, N]; retired cars ranked last)."""
     B, N = stops.shape[:2]
     n = s.n_laps
@@ -133,10 +138,20 @@ def simulate(s, comps, stops, start_age, status, ovt_model, rng, retire_lap=None
     restart = np.zeros(B, bool) if start is None else (status[:, first - 1] == 1)
     later_age = np.array([s.later_age[c] for c in range(len(SLICKS))])
     rows = np.arange(B)[:, None]
+    if policy is not None:
+        me = policy.car
+        made = np.zeros(B, int)
+        used = np.zeros((B, len(SLICKS)), bool)
+        used[np.arange(B), comp[:, me]] = True
 
     for lap in range(first, n + 1):
         st_l = status[:, lap]
         pitting = (stops == lap).any(2) & alive
+        if policy is not None:
+            view = {"T": T, "alive": alive, "comp": comp, "age": age, "made": made, "used": used,
+                    "status": status, "sc_run": sc_run}
+            pit_me, new_comp = policy.act(lap, view)
+            pitting[:, me] = pit_me & alive[:, me]
         free = s.base[None, :] + _tyre_cost(s.cost, comp, age) + _draws(rng, (B, N), crn, "normal")
         loss = np.choose(st_l, [s.pit_loss["GREEN"], s.pit_loss["SC"], s.pit_loss["VSC"]])[:, None]
         if lap == 1:
@@ -176,6 +191,11 @@ def simulate(s, comps, stops, start_age, status, ovt_model, rng, retire_lap=None
             stint = stint + pitting
             nxt = comps[rows, np.arange(N)[None, :], np.minimum(stint, comps.shape[2] - 1)]
             comp = np.where(pitting & (nxt >= 0), nxt, comp)
+            if policy is not None:
+                p_ = pitting[:, me]
+                comp[:, me] = np.where(p_, new_comp, comp[:, me])
+                made += p_
+                used[np.nonzero(p_)[0], comp[p_, me]] = True
             age = np.where(pitting, later_age[comp], age)
     T = np.where(alive, T, np.inf)
     pos = np.empty((B, N), int)

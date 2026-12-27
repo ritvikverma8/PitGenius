@@ -12,6 +12,8 @@
     python -m pitgenius replay <race> --driver VER the live strategy engine's pit call for one car, lap by lap
     python -m pitgenius replay <race> --export     write outputs/replays/<race>.json for the website's live view
     python -m pitgenius evaluate-live              replay evaluation of the live strategy engine -> outputs/live_eval/
+    python -m pitgenius train-rl                   train the RL pit-stop policy in the simulator -> models/rl/policy.pkl
+    python -m pitgenius evaluate-rl                evaluate the RL policy (simulator + replays) -> outputs/rl_eval/
 
 Options after `pull` or `clean` are passed straight to those steps (use `pull --help` to list them).
 """
@@ -69,6 +71,15 @@ def main(argv=None):
     ev.add_argument("--drivers", type=int, default=5, help="engine calls for the first N cars on the grid (default 5)")
     ev.add_argument("--workers", type=int, default=None, help="parallel processes (default: CPU count - 2)")
     ev.add_argument("--races", default=None, help="comma-separated race_orders (default: every simulated test race)")
+    tr = sub.add_parser("train-rl", help="train the RL pit-stop policy in the multi-car simulator (races before the test window)")
+    tr.add_argument("--rounds", type=int, default=3, help="Monte-Carlo control rounds (default 3)")
+    tr.add_argument("--episodes", type=int, default=256, help="episodes per learning car and race per round (default 256)")
+    tr.add_argument("--workers", type=int, default=None, help="parallel processes (default: CPU count - 2)")
+    er = sub.add_parser("evaluate-rl", help="evaluate the RL policy on the test races (simulator and replays)")
+    er.add_argument("--episodes", type=int, default=128, help="paired scenarios per car and race in the simulator (default 128)")
+    er.add_argument("--drivers", type=int, default=5, help="replay calls for the first N cars on the grid (default 5)")
+    er.add_argument("--workers", type=int, default=None, help="parallel processes (default: CPU count - 2)")
+    er.add_argument("--races", default=None, help="comma-separated race_orders (default: every simulated test race)")
     args = parser.parse_args(argv)
     if args.command == "store":
         from . import store
@@ -84,6 +95,13 @@ def main(argv=None):
     elif args.command == "evaluate-live":
         from .live.evaluate import run
         run(n_drivers=args.drivers, workers=args.workers,
+            races=None if not args.races else [int(x) for x in args.races.split(",")])
+    elif args.command == "train-rl":
+        from .live.rl import train
+        train(rounds=args.rounds, B=args.episodes, workers=args.workers)
+    elif args.command == "evaluate-rl":
+        from .live.rl_eval import run
+        run(n_drivers=args.drivers, B=args.episodes, workers=args.workers,
             races=None if not args.races else [int(x) for x in args.races.split(",")])
     elif args.command == "auto":
         from .automation import auto

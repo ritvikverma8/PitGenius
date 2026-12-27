@@ -36,8 +36,9 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 17. Live strategy engine (search in the multi-car simulator) | done: `pitgenius/live/engine.py`, `replay <race> --driver VER`; ~0.6 s per call; quality of the calls is measured in step 19 |
 | | 18. Live view | done: `pitgenius/live/export.py` (`replay <race> --export`), website Replay page (`#/replay/<race>[/<lap>]`) |
 | | 19. Replay evaluation | done: `pitgenius/live/evaluate.py`, `python -m pitgenius evaluate-live`; the engine stopped too late (no BOX call before the team's first stop in 75% of cars). Fixed by the stop-timing calibration (below): exact-lap matches 18% -> 52%. Engine v3 (below): safety-car response now tells stop from stay (BOX 72% when the team stopped, 12% when it stayed; was 17% / 17%); early calls only partly fixed (first-stop median -7 -> -5 laps); calls now carry a box window |
-| | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | planned, later (added 2026-12-09) |
-| 6 Polish | 21. Model cards, README, write-up | not started |
+| | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | done 2026-12-27 (no gain out of sample; engine stays, see section 6) |
+| 6 Polish | 21. Improve the frontend (website) | not started (added 2026-12-27) |
+| | 22. Model cards, README, write-up | not started |
 
 Deadline set by user: basic website (everything except Phase 5) wanted by Tue 8 Dec 2026;
 agreed realistic scope was the local website first, then Phase 1.
@@ -388,16 +389,48 @@ Notes for the next steps:
     intentions). Candidate for the RL step or a learned "stop now" hazard from team choices.
   `tests/test_engine.py` Reactions (sc_adapt, box_window); `tests/test_live_eval.py` updated (SC status the
   same for all cars, a mid-lap call).
-- Step 20 (RL policy) design notes: state = lap, position, gaps ahead/behind, compound, tyre age, stops
-  made, SC/VSC status, laps left; actions = stay out / pit for S, M, H; reward = finishing position
-  (penalty if the two-compound rule is not met); one learning car, others on the recommended plans;
-  start with fitted Q-iteration using gradient boosting (no new libraries). The first-stop bias is fixed (stop-timing
-  calibration) and the SC response fixed (engine v3); the engine's early calls (flat timing cost) remain to beat. Compare with the search-based engine (step 17)
-  and with team decisions in the replay evaluation (step 19).
+- Step 20 (RL policy), `pitgenius/live/rl.py`, `rl_eval.py`, commands `train-rl` / `evaluate-rl`.
+  - Method: Monte-Carlo control in the multi-car simulator. `racesim.simulate(policy=...)` lets one car
+    decide lap by lap (stay out / box for S, M, H); rivals on their recommended plans, reacting to safety
+    cars (`sc_adapt`). Q(state, action) = expected finishing position, HistGradientBoosting on 21
+    features (lap progress, position, gaps, compound, age, stops made, rule met, SC/VSC status and run,
+    pit loss now and under green, Model 2 stint costs). Round 0 explores (random 1-2 stop plans, half
+    react to safety cars); rounds 1-2 are epsilon-greedy on the previous Q, refitted on all data.
+    Breaking the two-compound rule scores last place. Legal stops: laps 2..n-1, set >= 3 laps old,
+    <= 3 stops; on lap n-1 the rule is forced.
+  - Training races: the dry simulated races before the test window (race_order 10-24, all 2024).
+  - Configuration chosen on 2024 races only: train 10-20 / validate 22-24, then train 10-17 /
+    validate 18-24 (6 races). RL minus plan, positions (se): final target, eps 0.05, leaf 40:
+    -1.00 (0.22) / -0.73 (0.14); gain target, eps 0.01: -0.25 (0.12) / +0.29 (0.15); gain, leaf 300:
+    -0.39 (0.18) / +0.05 (0.13). Chosen: final target, eps 0.05, leaf 40 (`models/rl/policy.pkl`,
+    trained on 10-24, 3 rounds x 256 episodes x 10 cars, about 4 min).
+  - Test (36 races, run once): in the simulator, paired with the plan (same luck, RL starts on the plan's
+    compound): RL +0.07 positions worse (95% CI -0.02..+0.16); 2025 -0.11 (se 0.18, 20 races), 2026
+    +0.30 (0.10, 16 races); better when the plan is 2 stops (-0.26), worse when it is 1 stop (+0.34).
+    1.4 stops on average, rule never broken. In-sample (training races) it was 1.12 places better.
+  - Replay against team decisions (RL / engine v3): BOX share 10% / 16%; team stops with BOX within 2
+    laps 35% / 63%; BOX precision (2 laps) 26% / 30%, (5 laps) 43% / 44%; first stop never before the
+    team 65%, within 2 laps 12%, median -7 laps; safety cars: BOX 42% when the team stopped, 12% when
+    it stayed out, agreement 73% (engine 72% / 12% / 83%).
+  - Reading: the policy learns real gains in the 2024 races it is fitted and validated on, but they do
+    not carry to 2025-26 (the 2026 regulations especially): what it learns is season-specific, and it
+    misses team stops the engine catches. Decision: the search engine (step 17, v3) stays the live
+    engine; the RL policy is kept as an experiment (not exported to the website). Not retuned on the test
+    races. Results in `outputs/rl_eval/` (sim.csv, calls.csv, summary.json).
+  - `tests/test_rl.py` (5 tests: the policy hook reproduces a fixed plan exactly; run cost; compound rule
+    on the last chance; no stop on lap 1 or a young set; gap and position features). Full suite 75 tests
+    pass.
 - `.gitignore` had `models/`, which also matched `pitgenius/models/`: the model code was missing from
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-27**: Phase 5 step 20 done (RL pit-stop policy; no gain out of sample, see section 6).
+  - `racesim.simulate(policy=...)`, `live/rl.py`, `live/rl_eval.py`, `train-rl` / `evaluate-rl`,
+    `tests/test_rl.py`; `models/rl/policy.pkl`; 75 tests pass. Not committed.
+
+- **2026-12-27**: Plan: new step 21 "Improve the frontend (website)" added to Phase 6; model cards / README /
+  write-up renumbered to step 22.
 
 - **2026-12-27**: Engine v3: safety-car response fixed, early calls partly (see section 6).
   - Base commit `1279f51`.
