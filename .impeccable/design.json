@@ -1,0 +1,484 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T08:51:50+00:00",
+  "title": "Design System: PitGenius",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#0f1012",
+        "tonalRamp": [
+          "#0f1012",
+          "#141619",
+          "#17181b",
+          "#24262a",
+          "#2c2f34",
+          "#8b9099",
+          "#b4b8bf",
+          "#f2f3f5"
+        ]
+      },
+      "chrome": {
+        "role": "neutral",
+        "displayName": "Chrome",
+        "canonical": "#17181b",
+        "tonalRamp": [
+          "#0f1012",
+          "#141619",
+          "#17181b",
+          "#24262a",
+          "#2c2f34",
+          "#8b9099",
+          "#b4b8bf",
+          "#f2f3f5"
+        ]
+      },
+      "chrome-hover": {
+        "role": "neutral",
+        "displayName": "Chrome Hover",
+        "canonical": "#24262a",
+        "tonalRamp": [
+          "#0f1012",
+          "#141619",
+          "#17181b",
+          "#24262a",
+          "#2c2f34",
+          "#8b9099",
+          "#b4b8bf",
+          "#f2f3f5"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#f2f3f5",
+        "tonalRamp": [
+          "#0f1012",
+          "#141619",
+          "#17181b",
+          "#24262a",
+          "#2c2f34",
+          "#8b9099",
+          "#b4b8bf",
+          "#f2f3f5"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "#b4b8bf",
+        "tonalRamp": [
+          "#0f1012",
+          "#141619",
+          "#17181b",
+          "#24262a",
+          "#2c2f34",
+          "#8b9099",
+          "#b4b8bf",
+          "#f2f3f5"
+        ]
+      },
+      "ink-tertiary": {
+        "role": "neutral",
+        "displayName": "Ink Tertiary",
+        "canonical": "#8b9099",
+        "tonalRamp": [
+          "#0f1012",
+          "#141619",
+          "#17181b",
+          "#24262a",
+          "#2c2f34",
+          "#8b9099",
+          "#b4b8bf",
+          "#f2f3f5"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#2c2f34",
+        "tonalRamp": [
+          "#0f1012",
+          "#141619",
+          "#17181b",
+          "#24262a",
+          "#2c2f34",
+          "#8b9099",
+          "#b4b8bf",
+          "#f2f3f5"
+        ]
+      },
+      "alternate-row": {
+        "role": "neutral",
+        "displayName": "Alternate Row",
+        "canonical": "#141619",
+        "tonalRamp": [
+          "#0f1012",
+          "#141619",
+          "#17181b",
+          "#24262a",
+          "#2c2f34",
+          "#8b9099",
+          "#b4b8bf",
+          "#f2f3f5"
+        ]
+      },
+      "model-red": {
+        "role": "primary",
+        "displayName": "Model Red",
+        "canonical": "#e6002b",
+        "tonalRamp": [
+          "#3a0410",
+          "#5c0718",
+          "#8a0b22",
+          "#b80022",
+          "#e6002b",
+          "#ff4d6a",
+          "#ff99aa",
+          "#ffe0e6"
+        ]
+      },
+      "model-red-deep": {
+        "role": "primary",
+        "displayName": "Model Red Deep",
+        "canonical": "#b80022",
+        "tonalRamp": [
+          "#3a0410",
+          "#5c0718",
+          "#8a0b22",
+          "#b80022",
+          "#e6002b",
+          "#ff4d6a",
+          "#ff99aa",
+          "#ffe0e6"
+        ]
+      },
+      "model-wash": {
+        "role": "primary",
+        "displayName": "Model Wash",
+        "canonical": "#3a1219",
+        "tonalRamp": [
+          "#3a0410",
+          "#5c0718",
+          "#8a0b22",
+          "#b80022",
+          "#e6002b",
+          "#ff4d6a",
+          "#ff99aa",
+          "#ffe0e6"
+        ]
+      },
+      "grid-grey": {
+        "role": "signal",
+        "displayName": "Grid Grey",
+        "canonical": "#8b9099",
+        "tonalRamp": [
+          "#0f1012",
+          "#141619",
+          "#17181b",
+          "#24262a",
+          "#2c2f34",
+          "#8b9099",
+          "#b4b8bf",
+          "#f2f3f5"
+        ]
+      },
+      "gain-green": {
+        "role": "signal",
+        "displayName": "Gain Green",
+        "canonical": "#3ccf7f",
+        "tonalRamp": [
+          "#08301b",
+          "#0f5531",
+          "#178a4f",
+          "#22ad65",
+          "#3ccf7f",
+          "#72dea3",
+          "#b0eecb",
+          "#e8faf0"
+        ]
+      },
+      "loss-orange": {
+        "role": "signal",
+        "displayName": "Loss Orange",
+        "canonical": "#ff8a3d",
+        "tonalRamp": [
+          "#3d1d06",
+          "#6b340c",
+          "#a85212",
+          "#e06e22",
+          "#ff8a3d",
+          "#ffa76e",
+          "#ffc9a3",
+          "#fff0e5"
+        ]
+      },
+      "soft-tyre-red": {
+        "role": "signal",
+        "displayName": "Soft Tyre Red",
+        "canonical": "#ff3344",
+        "tonalRamp": [
+          "#3d0509",
+          "#6b0a12",
+          "#a8101c",
+          "#e01f2e",
+          "#ff3344",
+          "#ff6b77",
+          "#ffadb3",
+          "#ffe8ea"
+        ]
+      },
+      "medium-tyre-yellow": {
+        "role": "signal",
+        "displayName": "Medium Tyre Yellow",
+        "canonical": "#f2c200",
+        "tonalRamp": [
+          "#3d3000",
+          "#6b5400",
+          "#a88400",
+          "#d9aa00",
+          "#f2c200",
+          "#f7d65c",
+          "#fbe8a3",
+          "#fef8e0"
+        ]
+      },
+      "hard-tyre-white": {
+        "role": "signal",
+        "displayName": "Hard Tyre White",
+        "canonical": "#f2f3f5",
+        "tonalRamp": [
+          "#0f1012",
+          "#141619",
+          "#17181b",
+          "#24262a",
+          "#2c2f34",
+          "#8b9099",
+          "#b4b8bf",
+          "#f2f3f5"
+        ]
+      },
+      "safety-car-yellow": {
+        "role": "signal",
+        "displayName": "Safety Car Yellow",
+        "canonical": "#f2c400",
+        "tonalRamp": [
+          "#3d3000",
+          "#6b5400",
+          "#a88400",
+          "#d9aa00",
+          "#f2c200",
+          "#f7d65c",
+          "#fbe8a3",
+          "#fef8e0"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "call": {
+        "displayName": "Call",
+        "purpose": "The replay's live STAY OUT / BOX call."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Sheet title, one per page, over the 3px ink rule."
+      },
+      "plan": {
+        "displayName": "Plan",
+        "purpose": "Recommended pit strategy line with tyre rings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings over a 1px ink rule."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Table cells and prose."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Meta, chart keys, footer, tooltips."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table column heads."
+      },
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "PitGenius name in the site header."
+      },
+      "nav": {
+        "displayName": "Nav",
+        "purpose": "The four header text links."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Code-like notes on the Method page."
+      }
+    },
+    "shadows": [
+      {
+        "name": "tooltip",
+        "value": "0 4px 14px rgba(0, 0, 0, .5)",
+        "purpose": "Chart tooltip, the only floating element (with a 1px hairline border)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "hover-fill",
+        "value": "background-color .15s",
+        "purpose": "Icon button hover fill."
+      },
+      {
+        "name": "tooltip-fade",
+        "value": "opacity .1s",
+        "purpose": "Chart tooltip show and hide."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition: none",
+        "purpose": "All transitions removed under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "560px"
+      },
+      {
+        "name": "md",
+        "value": "860px"
+      },
+      {
+        "name": "sheet-max",
+        "value": "1180px"
+      }
+    ],
+    "focus": {
+      "value": "2px solid #e6002b, offset 2px",
+      "purpose": "Global :focus-visible ring."
+    }
+  },
+  "components": [
+    {
+      "name": "Site Header",
+      "kind": "nav",
+      "refersTo": "site-header",
+      "description": "Sticky 58px header: red-and-white mark, bold name, four text links.",
+      "html": "<header class=\"ds-header\"><div class=\"ds-inner\"><a class=\"ds-brand\" href=\"#\"><span class=\"ds-mark\"></span>PitGenius</a><nav class=\"ds-nav\"><a class=\"ds-active\" href=\"#\">Season</a><a href=\"#\">Races</a><a href=\"#\">Replay</a><a href=\"#\">Method</a></nav></div></header>",
+      "css": ":host{--paper:#0f1012;--chrome:#17181b;--chrome-hover:#24262a;--ink:#f2f3f5;--ink-2:#b4b8bf;--ink-3:#8b9099;--rule:#2c2f34;--row:#141619;--model:#e6002b;--model-deep:#b80022;--model-soft:#3a1219;--good:#3ccf7f;--bad:#ff8a3d;--soft:#ff3344;--medium:#f2c200;--hard:#f2f3f5;--font:Arial,'Helvetica Neue',Helvetica,sans-serif;--ui:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color-scheme:dark;}.ds-header{background:var(--chrome);border-bottom:1px solid var(--rule);font-family:var(--ui);color:var(--ink);}.ds-inner{max-width:1180px;margin:0 auto;padding:0 32px;height:58px;display:flex;align-items:center;justify-content:space-between;}.ds-brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;font-size:17px;color:inherit;}.ds-mark{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--model) 0 50%,var(--ink) 50% 100%);}.ds-nav{display:flex;gap:4px;}.ds-nav a{text-decoration:none;color:var(--ink-2);font-weight:600;font-size:14px;padding:7px 12px;border-radius:8px;}.ds-nav a:hover{background:var(--chrome-hover);color:var(--ink);}.ds-nav a:focus-visible{outline:2px solid var(--model);outline-offset:2px;}.ds-nav a:active{background:var(--rule);}.ds-nav a.ds-active{color:var(--ink);background:var(--chrome-hover);}"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "The only button form: 32px square, transparent, stroke icon.",
+      "html": "<a class=\"ds-ib\" href=\"#\" title=\"Pre-race prediction\" aria-label=\"Pre-race prediction\"><svg class=\"ds-ic\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M3 3.5v13h13.5M6 13l3.2-4.2 3 2.2L16 5.5\"/></svg></a><span class=\"ds-sep\"></span><a class=\"ds-ib\" aria-disabled=\"true\" aria-label=\"Unavailable\"><svg class=\"ds-ic\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M6 4.2l10 5.8-10 5.8z\"/></svg></a>",
+      "css": ":host{--paper:#0f1012;--chrome:#17181b;--chrome-hover:#24262a;--ink:#f2f3f5;--ink-2:#b4b8bf;--ink-3:#8b9099;--rule:#2c2f34;--row:#141619;--model:#e6002b;--model-deep:#b80022;--model-soft:#3a1219;--good:#3ccf7f;--bad:#ff8a3d;--soft:#ff3344;--medium:#f2c200;--hard:#f2f3f5;--font:Arial,'Helvetica Neue',Helvetica,sans-serif;--ui:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color-scheme:dark;}.ds-ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}.ds-ib{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;transition:background-color .15s;vertical-align:middle;}.ds-ib:hover{background:var(--chrome-hover);}.ds-ib:active{background:var(--rule);}.ds-ib:focus-visible{outline:2px solid var(--model);outline-offset:2px;}.ds-ib[aria-disabled='true']{color:var(--rule);pointer-events:none;}.ds-sep{display:inline-block;width:1px;height:20px;background:var(--rule);margin:0 8px;vertical-align:middle;}"
+    },
+    {
+      "name": "Solid Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button-solid",
+      "description": "Red play/pause in the replay transport only.",
+      "html": "<button class=\"ds-ib-solid\" type=\"button\" aria-label=\"Play\"><svg class=\"ds-ic\" viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M6 4.2l10 5.8-10 5.8z\"/></svg></button>",
+      "css": ":host{--paper:#0f1012;--chrome:#17181b;--chrome-hover:#24262a;--ink:#f2f3f5;--ink-2:#b4b8bf;--ink-3:#8b9099;--rule:#2c2f34;--row:#141619;--model:#e6002b;--model-deep:#b80022;--model-soft:#3a1219;--good:#3ccf7f;--bad:#ff8a3d;--soft:#ff3344;--medium:#f2c200;--hard:#f2f3f5;--font:Arial,'Helvetica Neue',Helvetica,sans-serif;--ui:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color-scheme:dark;}.ds-ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}.ds-ib-solid{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:var(--model);color:var(--paper);border:0;padding:0;cursor:pointer;transition:background-color .15s;}.ds-ib-solid:hover{background:var(--model-deep);}.ds-ib-solid:active{background:#8a0b22;}.ds-ib-solid:focus-visible{outline:2px solid var(--model);outline-offset:2px;}"
+    },
+    {
+      "name": "Classification Table",
+      "kind": "custom",
+      "refersTo": "table-cell",
+      "description": "Ruled table with alternate rows, tabular figures and linked rows.",
+      "html": "<table class=\"ds-t\"><thead><tr><th>Pos</th><th>Driver</th><th class=\"ds-r\"><button type=\"button\">Pred</button></th><th class=\"ds-r\">Grid</th></tr></thead><tbody><tr class=\"ds-link\"><td>1</td><td><a href=\"#\"><b>VER</b></a> <span class=\"ds-team\">Red Bull</span></td><td class=\"ds-r ds-good\">1.8</td><td class=\"ds-r\">2</td></tr><tr class=\"ds-link\"><td>2</td><td><a href=\"#\"><b>NOR</b></a> <span class=\"ds-team\">McLaren</span></td><td class=\"ds-r\">2.4</td><td class=\"ds-r\">1</td></tr><tr><td>3</td><td><b>LEC</b> <span class=\"ds-team\">Ferrari</span></td><td class=\"ds-r ds-bad\">6.1</td><td class=\"ds-r\">4</td></tr></tbody></table>",
+      "css": ":host{--paper:#0f1012;--chrome:#17181b;--chrome-hover:#24262a;--ink:#f2f3f5;--ink-2:#b4b8bf;--ink-3:#8b9099;--rule:#2c2f34;--row:#141619;--model:#e6002b;--model-deep:#b80022;--model-soft:#3a1219;--good:#3ccf7f;--bad:#ff8a3d;--soft:#ff3344;--medium:#f2c200;--hard:#f2f3f5;--font:Arial,'Helvetica Neue',Helvetica,sans-serif;--ui:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color-scheme:dark;}.ds-t{width:100%;border-collapse:collapse;background:var(--paper);font:14px/1.5 var(--font);color:var(--ink);font-variant-numeric:tabular-nums;}.ds-t th{text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:8px 10px;border-bottom:1px solid var(--ink);white-space:nowrap;}.ds-t td{padding:8px 10px;border-bottom:1px solid var(--rule);white-space:nowrap;}.ds-t tbody tr:nth-child(even) td{background:var(--row);}.ds-r{text-align:right!important;}.ds-team{color:var(--ink-2);}.ds-good{color:var(--good);}.ds-bad{color:var(--bad);}.ds-link{cursor:pointer;}.ds-link a{color:inherit;text-decoration:none;}.ds-link:hover td{background:var(--model-soft)!important;}.ds-link:hover a{text-decoration:underline;}.ds-link a:focus-visible{outline:2px solid var(--model);outline-offset:2px;}.ds-t th button{font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;}.ds-t th button::after{content:'';border:4px solid transparent;border-top-color:var(--model);margin-top:4px;}.ds-t th button:hover{color:var(--model);}.ds-t th button:focus-visible{outline:2px solid var(--model);outline-offset:2px;}.ds-t th button:active{color:var(--ink);}"
+    },
+    {
+      "name": "Sheet Head",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Uppercase sheet title over the 3px ink rule, meta right.",
+      "html": "<div class=\"ds-head\"><h1>2025 Emilia Romagna Grand Prix</h1><span class=\"ds-meta\">18 May 2025 · Imola</span></div>",
+      "css": ":host{--paper:#0f1012;--chrome:#17181b;--chrome-hover:#24262a;--ink:#f2f3f5;--ink-2:#b4b8bf;--ink-3:#8b9099;--rule:#2c2f34;--row:#141619;--model:#e6002b;--model-deep:#b80022;--model-soft:#3a1219;--good:#3ccf7f;--bad:#ff8a3d;--soft:#ff3344;--medium:#f2c200;--hard:#f2f3f5;--font:Arial,'Helvetica Neue',Helvetica,sans-serif;--ui:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color-scheme:dark;}.ds-head{background:var(--paper);display:flex;align-items:flex-end;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;border-bottom:3px solid var(--ink);padding-bottom:8px;font-family:var(--font);color:var(--ink);}.ds-head h1{margin:0;font-size:22px;line-height:1.2;font-weight:700;text-transform:uppercase;letter-spacing:.02em;}.ds-meta{font-size:12px;color:var(--ink-2);}"
+    },
+    {
+      "name": "Tyre Ring",
+      "kind": "custom",
+      "refersTo": "tyre-ring",
+      "description": "Pirelli sidewall ring per compound; the only round form.",
+      "html": "<span class=\"ds-tyre ds-S\">S</span> <span class=\"ds-tyre ds-M\">M</span> <span class=\"ds-tyre ds-H\">H</span>",
+      "css": ":host{--paper:#0f1012;--chrome:#17181b;--chrome-hover:#24262a;--ink:#f2f3f5;--ink-2:#b4b8bf;--ink-3:#8b9099;--rule:#2c2f34;--row:#141619;--model:#e6002b;--model-deep:#b80022;--model-soft:#3a1219;--good:#3ccf7f;--bad:#ff8a3d;--soft:#ff3344;--medium:#f2c200;--hard:#f2f3f5;--font:Arial,'Helvetica Neue',Helvetica,sans-serif;--ui:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color-scheme:dark;}.ds-tyre{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font:700 11px var(--font);border:3px solid;background:var(--paper);vertical-align:middle;}.ds-S{border-color:var(--soft);color:var(--soft);}.ds-M{border-color:var(--medium);color:var(--ink);}.ds-H{border-color:var(--hard);color:var(--ink);}"
+    },
+    {
+      "name": "Select",
+      "kind": "input",
+      "refersTo": "select",
+      "description": "Native square select for replay speed and driver.",
+      "html": "<select class=\"ds-sel\" aria-label=\"Playback speed\"><option>1 lap/s</option><option>2 laps/s</option><option>4 laps/s</option></select>",
+      "css": ":host{--paper:#0f1012;--chrome:#17181b;--chrome-hover:#24262a;--ink:#f2f3f5;--ink-2:#b4b8bf;--ink-3:#8b9099;--rule:#2c2f34;--row:#141619;--model:#e6002b;--model-deep:#b80022;--model-soft:#3a1219;--good:#3ccf7f;--bad:#ff8a3d;--soft:#ff3344;--medium:#f2c200;--hard:#f2f3f5;--font:Arial,'Helvetica Neue',Helvetica,sans-serif;--ui:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color-scheme:dark;}.ds-sel{font:13px var(--font);color:var(--ink);background:var(--paper);border:1px solid var(--ink-3);border-radius:0;padding:4px 6px;}.ds-sel:hover{border-color:var(--ink);}.ds-sel:focus-visible{outline:2px solid var(--model);outline-offset:2px;}.ds-sel:active{border-color:var(--ink);}"
+    },
+    {
+      "name": "Facts List",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Two-column definition list of strategy facts.",
+      "html": "<dl class=\"ds-facts\"><dt>Stops</dt><dd>1</dd><dt>Pit window</dt><dd>Laps 24–30</dd><dt>Time gain vs two-stop</dt><dd>4.2 s</dd></dl>",
+      "css": ":host{--paper:#0f1012;--chrome:#17181b;--chrome-hover:#24262a;--ink:#f2f3f5;--ink-2:#b4b8bf;--ink-3:#8b9099;--rule:#2c2f34;--row:#141619;--model:#e6002b;--model-deep:#b80022;--model-soft:#3a1219;--good:#3ccf7f;--bad:#ff8a3d;--soft:#ff3344;--medium:#f2c200;--hard:#f2f3f5;--font:Arial,'Helvetica Neue',Helvetica,sans-serif;--ui:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color-scheme:dark;}.ds-facts{background:var(--paper);display:grid;grid-template-columns:minmax(0,1fr) auto;margin:0;font:14px/1.5 var(--font);color:var(--ink);}.ds-facts dt,.ds-facts dd{padding:7px 0;border-bottom:1px solid var(--rule);margin:0;}.ds-facts dt{color:var(--ink-2);}.ds-facts dd{font-weight:700;text-align:right;padding-left:16px;font-variant-numeric:tabular-nums;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Timing Sheet",
+    "overview": "Every page is a timing sheet printed in black, white and red: a near-black sheet under a quiet site header, results set as ruled classification tables, the model always printed beside its baseline. The data leads and the chrome recedes; red is the one colour that speaks for itself, and red always means the model or the current selection.\n\nThe sheet refuses the glowing motorsport dashboard: no KPI tiles, no neon lines, no cards, no pills. Hierarchy comes from rules of different weights (a 3px white rule under the sheet title, a 1px white rule under each section and table head, dark hairlines between rows), from uppercase bold titles, and from tabular figures that line up column by column. Page navigation is four plain text links in the header; actions on the sheet are icon buttons, labelled for assistive technology and by tooltip rather than by visible captions.",
+    "keyCharacteristics": [
+      "Near-black paper, white ink in Arial, tabular figures wherever numbers appear.",
+      "A 58px sticky site header holds the red-and-white brand mark, the name and four text links.",
+      "Ruled tables with alternate-row tint are the main content form.",
+      "Red for the model and selection; orange for losses, green for gains, a brighter red only for soft tyres.",
+      "Square corners on the sheet; the only round forms are the header's mark and links and the tyre rings."
+    ],
+    "rules": [
+      {
+        "name": "The Red Means Model Rule",
+        "body": "Model red appears only where the model, its output or the current selection is shown (and in the brand mark); nothing decorative is red.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Meaning Rule",
+        "body": "Each signal colour carries one meaning: orange is a loss, green is a gain, yellow is a safety car or a medium tyre, the brighter red is a soft tyre. Never use them as decoration or emphasis. Purple is never used.",
+        "section": "colors"
+      },
+      {
+        "name": "The Uppercase Is Structure Rule",
+        "body": "Uppercase bold is reserved for structural headings (sheet title, section title, column heads, the next-race name and the call). Never use it for decorative kicker or eyebrow lines above headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Rules Not Shadows Rule",
+        "body": "Separate content with rules (3px ink, 1px ink or 1px hairline), never with shadows, cards or raised panels.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do print the model's figure next to its baseline in every table and chart: the model in red (#e6002b), the baseline in grid grey (#8b9099) or secondary ink (#b4b8bf).",
+      "Do use icon buttons (32px square, 18px stroke icons) with `aria-label` and `title` for every action on the sheet.",
+      "Do separate content with rules: 3px ink under the sheet title, 1px ink under section and table heads, 1px hairline (#2c2f34) between rows.",
+      "Do set every number in tabular figures and right-align numeric columns.",
+      "Do keep the sheet square-cornered; rounding belongs only to the header links (8px), the brand mark (6px) and the tyre rings."
+    ],
+    "donts": [
+      "Don't add eyebrow or kicker text above headings, or explanatory captions about how the UI works.",
+      "Don't build information tiles, KPI cards, pills, badges or tablet-shaped buttons; a figure belongs in a table row or a facts list.",
+      "Don't use purple anywhere.",
+      "Don't name any Formula 1 team as the source of the palette; describe it as black, white and red.",
+      "Don't add text-labelled buttons where an icon can carry the action.",
+      "Don't use shadows for separation; the tooltip is the only shadowed element.",
+      "Don't use the signal colours (orange, green, yellows, soft-tyre red) for decoration or emphasis outside their single meaning.",
+      "Don't add glow, neon or gradient effects; the brand mark's hard diagonal split is the only gradient."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "20c16f1436b1b25d5925cd74e1fe970f77c110a1228805158420e39d83217d09"
+  }
+}

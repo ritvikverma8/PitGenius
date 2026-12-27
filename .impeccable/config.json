@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-12-27T08:36:11.029Z",
+        "reason": "Timing-sheet world: Arial is the face of the FIA classification sheets the design is drawn from"
+      }
+    ]
+  }
+}

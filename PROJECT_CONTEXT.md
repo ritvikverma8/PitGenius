@@ -37,8 +37,28 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 18. Live view | done: `pitgenius/live/export.py` (`replay <race> --export`), website Replay page (`#/replay/<race>[/<lap>]`) |
 | | 19. Replay evaluation | done: `pitgenius/live/evaluate.py`, `python -m pitgenius evaluate-live`; the engine stopped too late (no BOX call before the team's first stop in 75% of cars). Fixed by the stop-timing calibration (below): exact-lap matches 18% -> 52%. Engine v3 (below): safety-car response now tells stop from stay (BOX 72% when the team stopped, 12% when it stayed; was 17% / 17%); early calls only partly fixed (first-stop median -7 -> -5 laps); calls now carry a box window |
 | | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | done 2026-12-27 (no gain out of sample; engine stays, see section 6) |
-| 6 Polish | 21. Improve the frontend (website) | not started (added 2026-12-27) |
+| 6 Polish | 21. Improve the frontend (website) | restyle done 2026-12-27 (timing-sheet layout, dark black/white/red); new features to be agreed |
 | | 22. Model cards, README, write-up | not started |
+
+### Further improvements (not scheduled; build only when the owner picks one)
+
+- Track map on the Replay page (added 2026-12-27). Cars drawn on the circuit outline next to the running
+  order, in the site's look (thin grey track line, small dots with driver codes, red for the driver
+  selected in the strategy engine). Two ways, choice open:
+  - real positions: pull OpenF1 `location` (free tier, non-commercial) for the engine-call drivers of
+    each replay (3 at Imola and Montreal, 4 at Yas Marina), thinned to about 1 point per second (a few
+    hundred KB per replay); cars move with the smooth lap slider, showing pit entries and safety-car
+    bunching;
+  - gap-based positions: one lap of `location` per circuit for the outline only; cars placed from gap to
+    leader and lap time; lighter, but only exact at lap ends.
+  Also open: engine-call drivers only, or all 20 cars with them highlighted. No location data is stored
+  yet.
+- Replay: tyre-stint chart for every driver; box window drawn on the race-status strip.
+- Race page: gap chart; predicted vs actual finishing order (slope chart); team filter on the driver
+  table.
+- Season page: accuracy by circuit and by conditions (wet / dry, safety car / none).
+- Method page: strategy-engine results (step 19 engine vs teams, step 20 RL vs plan) as tables.
+- Print layout (hide the header and footer; a race page prints as a clean sheet).
 
 Deadline set by user: basic website (everything except Phase 5) wanted by Tue 8 Dec 2026;
 agreed realistic scope was the local website first, then Phase 1.
@@ -420,10 +440,27 @@ Notes for the next steps:
   - `tests/test_rl.py` (5 tests: the policy hook reproduces a fixed plan exactly; run cost; compound rule
     on the last chance; no stop on lap 1 or a young set; gap and position features). Full suite 75 tests
     pass.
+- Step 21 (frontend), restyle only, no new features. Owner rules: Windows 11 title bar with window
+  controls and icon navigation; icons for buttons; no eyebrow text or text explaining UI features; no
+  tiles, pills or tablet buttons; simple and elegant; no purple; suggest features before building them.
+  Done with the impeccable skill: PRODUCT.md written; direction round (pit-lane floor / timing sheet /
+  usual dark) and the owner chose "Timing sheet": white sheet, Arial, ruled classification tables with
+  the model next to the grid baseline, navy #1f4e79 for the model, uppercase sheet titles over a 3px
+  rule. KPI tiles became measures tables, race cards became ruled tables with clickable rows, sort
+  buttons became sortable headers, replay speed and driver became selects, pills became plain text.
+  Then, on the owner's request, the palette became dark in black, white and red (team-livery colours,
+  not named on the site: paper #0f1012, model red #e6002b) and the header was reverted to the original
+  (logo plus text links, no window controls). Finish review: one fix round (7 items), all resolved. Design record:
+  DESIGN.md, `.impeccable/` (surface brief, decision sketches, review captures).
 - `.gitignore` had `models/`, which also matched `pitgenius/models/`: the model code was missing from
   commits `f735340` and `26a096d`. Now `/models/`.
 
 ## 7. Change log
+
+- **2026-12-27**: Further-improvements list added under the plan (track map first, choice of method open).
+
+- **2026-12-27**: Step 21 restyle (timing-sheet look) of every website page; PRODUCT.md, DESIGN.md and
+  `.impeccable/` added. Not committed.
 
 - **2026-12-27**: Phase 5 step 20 done (RL pit-stop policy; no gain out of sample, see section 6).
   - `racesim.simulate(policy=...)`, `live/rl.py`, `live/rl_eval.py`, `train-rl` / `evaluate-rl`,

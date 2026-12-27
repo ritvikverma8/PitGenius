@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PitGenius</title>
   <meta name="description" content="Pre-race finishing-position predictions and pit-strategy simulation for Formula 1, backtested race by race.">
+  <meta name="theme-color" content="#0f1012">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="site-header">
-    <div class="wrap header-inner">
+    <div class="header-inner">
       <a class="brand" href="#/">
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-name">PitGenius</span>
@@ -23,14 +24,12 @@
     </div>
   </header>
 
-  <main id="app" class="wrap" tabindex="-1"></main>
+  <main id="app" class="sheet" tabindex="-1"></main>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <p>Unofficial fan project, not associated with Formula 1 or any team. Data from the
-        <a href="https://openf1.org" target="_blank" rel="noopener">OpenF1 API</a>.
-        Every prediction shown was made using only races before it (walk-forward backtest).</p>
-    </div>
+  <footer class="foot">
+    <p>Unofficial fan project, not associated with Formula 1 or any team. Data from the
+      <a href="https://openf1.org" target="_blank" rel="noopener">OpenF1 API</a>.
+      Every prediction shown was made using only races before it (walk-forward backtest).</p>
   </footer>
 
   <script src="data/site_data.js"></script>

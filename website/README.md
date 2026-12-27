@@ -24,7 +24,7 @@ script (`data/site_data.js`), not fetched.
 |---|---|
 | `build_data.py` | Reads `outputs/predictions/*.json`, `outputs/results_summary.json` and `data/clean/races.csv`, computes per-race accuracy (model vs grid), writes `data/site_data.js` |
 | `index.html` | Page shell: header, footer, script tags |
-| `style.css` | Styles; light and dark mode follow the system setting |
+| `style.css` | Styles: dark timing-sheet look (black, white and red; ruled tables) |
 | `app.js` | Hash routing (`#/`, `#/races`, `#/race/<id>`, `#/replay`, `#/replay/<id>[/<lap>]`, `#/method`, `#/next`) and all rendering |
 | `data/replays/<id>.js` | One per exported replay (`python -m pitgenius replay <race> --export`), loaded when its Replay page opens |
 
