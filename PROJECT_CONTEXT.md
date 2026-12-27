@@ -38,7 +38,7 @@ P(DNF), race pace) and recommends pit strategies with a Monte Carlo simulator.
 | | 19. Replay evaluation | done: `pitgenius/live/evaluate.py`, `python -m pitgenius evaluate-live`; the engine stopped too late (no BOX call before the team's first stop in 75% of cars). Fixed by the stop-timing calibration (below): exact-lap matches 18% -> 52%. Engine v3 (below): safety-car response now tells stop from stay (BOX 72% when the team stopped, 12% when it stayed; was 17% / 17%); early calls only partly fixed (first-stop median -7 -> -5 laps); calls now carry a box window |
 | | 20. Reinforcement-learning pit-stop policy, trained in the multi-car simulator, compared with step 17 | done 2026-12-27 (no gain out of sample; engine stays, see section 6) |
 | 6 Polish | 21. Improve the frontend (website) | restyle done 2026-12-27 (timing-sheet layout, dark black/white/red); new features to be agreed |
-| | 22. Model cards, README, write-up | not started |
+| | 22. Model cards, README, write-up | README rewritten for GitHub 2026-12-27 (results, architecture, screenshots in `docs/screenshots/`); model cards and write-up not started |
 
 ### Further improvements (not scheduled; build only when the owner picks one)
 
@@ -123,7 +123,8 @@ the test reference were updated deliberately in step 11; everything else is stil
 | Path | What |
 |---|---|
 | `PROJECT_CONTEXT.md` | this file |
-| `README.md`, `requirements.txt` | setup and commands; pinned library versions |
+| `README.md`, `requirements.txt` | project overview for GitHub (results vs baselines, architecture, screenshots, commands); pinned library versions |
+| `docs/screenshots/` | website screenshots used by the README (1440 px, taken from the local site) |
 | `pitgenius/config.py` | paths and constants (seed 42, test window from race_order 25, ...) |
 | `pitgenius/common.py` | decay weights, model fitting, Ridge pipeline, Spearman, race-level bootstrap, position scoring |
 | `pitgenius/dataset.py` | loads cleaned tables (Parquet if fresh, else CSV) and builds all pre-race features |
@@ -457,6 +458,8 @@ Notes for the next steps:
 
 ## 7. Change log
 
+- **2026-12-27**: Pushed to GitHub (`origin` = github.com/ritvikverma8/PitGenius-, main). README rewritten for
+  recruiters (results table, how it works, RL negative result, screenshots in `docs/screenshots/`).
 - **2026-12-27**: Further-improvements list added under the plan (track map first, choice of method open).
 
 - **2026-12-27**: Step 21 restyle (timing-sheet look) of every website page; PRODUCT.md, DESIGN.md and
