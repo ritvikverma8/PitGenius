@@ -138,5 +138,6 @@ the website.
 
 ## Data and licence
 
-Data from [OpenF1](https://openf1.org), used under its non-commercial terms. This is an unofficial fan
-project, not associated with Formula 1, the FIA or any team.
+Code: [MIT licence](LICENSE). Data from [OpenF1](https://openf1.org), used under its non-commercial
+terms; the MIT licence covers the code only, not the data. This is an unofficial fan project, not
+associated with Formula 1, the FIA or any team.

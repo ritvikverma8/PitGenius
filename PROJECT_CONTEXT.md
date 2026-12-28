@@ -124,6 +124,7 @@ the test reference were updated deliberately in step 11; everything else is stil
 |---|---|
 | `PROJECT_CONTEXT.md` | this file |
 | `README.md`, `requirements.txt` | project overview for GitHub (results vs baselines, architecture, screenshots, commands); pinned library versions |
+| `LICENSE` | MIT, covers the code only (not OpenF1 data) |
 | `docs/screenshots/` | website screenshots used by the README (1440 px, taken from the local site) |
 | `pitgenius/config.py` | paths and constants (seed 42, test window from race_order 25, ...) |
 | `pitgenius/common.py` | decay weights, model fitting, Ridge pipeline, Spearman, race-level bootstrap, position scoring |
@@ -458,6 +459,7 @@ Notes for the next steps:
 
 ## 7. Change log
 
+- **2026-12-28**: MIT licence added (`LICENSE`, code only; OpenF1 data stays under its non-commercial terms).
 - **2026-12-27**: Pushed to GitHub (`origin` = github.com/ritvikverma8/PitGenius-, main). README rewritten for
   recruiters (results table, how it works, RL negative result, screenshots in `docs/screenshots/`).
 - **2026-12-27**: Further-improvements list added under the plan (track map first, choice of method open).
