@@ -155,7 +155,7 @@ components:
 
 Every page is a timing sheet printed in black, white and red: a near-black sheet under a quiet site header, results set as ruled classification tables, the model always printed beside its baseline. The data leads and the chrome recedes; red is the one colour that speaks for itself, and red always means the model or the current selection.
 
-The sheet refuses the glowing motorsport dashboard: no KPI tiles, no neon lines, no cards, no pills. Hierarchy comes from rules of different weights (a 3px white rule under the sheet title, a 1px white rule under each section and table head, dark hairlines between rows), from uppercase bold titles, and from tabular figures that line up column by column. Page navigation is four plain text links in the header; actions on the sheet are icon buttons, labelled for assistive technology and by tooltip rather than by visible captions.
+The sheet refuses the glowing motorsport dashboard: no KPI tiles, no neon lines, no cards, no pills. Hierarchy comes from rules of different weights (a 3px white rule under the sheet title, a 1px white rule under each section and table head, dark hairlines between rows), from uppercase bold titles, and from tabular figures that line up column by column. Page navigation is four plain text links in the header, then a hairline divider and a GitHub icon link to the source code; actions on the sheet are icon buttons, labelled for assistive technology and by tooltip rather than by visible captions.
 
 **Key Characteristics:**
 - Near-black paper, white ink in Arial, tabular figures wherever numbers appear.
