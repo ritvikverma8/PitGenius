@@ -27,7 +27,7 @@ hidden.
 
 ## Operating Context
 
-A static local website (website/), opened from a local server or the file directly; no backend. Pages:
+A static website (website/), published on GitHub Pages and also usable from a local server or the file directly; no backend. Pages:
 Season overview, Races list, one page per race (driver predictions with 80% ranges, P(DNF), pit
 strategy), Replay list and lap-by-lap replay, Method, Next race. Data comes from the Python package's
 outputs via `website/build_data.py`.
@@ -36,7 +36,7 @@ outputs via `website/build_data.py`.
 
 - Plain HTML, CSS and JavaScript, no external libraries, works offline.
 - Hash routing in `app.js`; data in `data/site_data.js` and `data/replays/*.js`.
-- Stays local until the owner decides on deployment.
+- Deployed on GitHub Pages (decided 2026-12-28); `website/data/` is committed for it.
 - OpenF1 data, non-commercial use only; unofficial fan project, not associated with Formula 1 or any
   team (this notice stays).
 - Step 21 (frontend) restyles existing pages only; new features are suggested before being built.

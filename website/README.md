@@ -1,4 +1,8 @@
-# PitGenius website (local)
+# PitGenius website
+
+Live at https://ritvikverma8.github.io/PitGenius/ (GitHub Pages, published by
+`.github/workflows/pages.yml` on every push to main that changes `website/`). `data/` is committed: after
+rebuilding it, commit it to update the live site.
 
 A static site that shows the notebook's backtest results: a season overview, one page per race
 (driver predictions, 80% ranges, P(DNF), pit strategy) and a method page. Plain HTML, CSS and

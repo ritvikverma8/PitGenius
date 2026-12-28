@@ -1,10 +1,10 @@
 # data: pulled from OpenF1 and rebuilt by the pipeline, too large for git
-data/
+/data/
 f1_cache/
 
-# generated outputs (rebuilt by `python -m pitgenius backtest` and website/build_data.py)
+# generated outputs (rebuilt by `python -m pitgenius backtest`)
 outputs/
-website/data/
+# website/data/ IS committed: GitHub Pages serves it (rebuild with website/build_data.py, then commit)
 /models/
 
 # Python and notebooks

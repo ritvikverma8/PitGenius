@@ -9,6 +9,8 @@ Built in Python on the public [OpenF1](https://openf1.org) API (2024–2026 seas
 Every number below comes from a **walk-forward backtest**: each race is predicted only from the races
 before it, and each result is compared with a simple baseline.
 
+**[Open the website](https://ritvikverma8.github.io/PitGenius/)** · [Model cards](docs/model_cards.md) · [Write-up](docs/writeup.md)
+
 ![Season page: prediction error per race, PitGenius against the starting grid](docs/screenshots/season.png)
 
 ## Results
@@ -20,15 +22,15 @@ Walk-forward over 47 test races (2025 Melbourne to 2026 Abu Dhabi):
 | Finishing position, mean absolute error | **2.20 places** | 2.89 (finish where you start) |
 | Races where PitGenius beat the grid | **40 / 47** | |
 | Finishers inside the 80% range | **84.5%** | target 80% |
-| Race pace, error as % of lap time | **0.53%** | 0.64% (qualifying gap) |
+| Race pace, error as % of lap time | **0.53%** | 0.63% (qualifying gap) |
 | Retirement risk, Brier skill score | **+0.039** | 0 (season-to-date rate) |
 | Overtakes, PR-AUC | **0.52** | 0.24 (gap bins) |
 | Safety-car / VSC laps detected from lap times, macro F1 | **0.82** | 0.57 (threshold rule) |
 | Multi-car race replay, Spearman with the real result | **0.85** | 0.81 (grid) |
 
-**Live strategy engine (replays).** The engine called the exact lap of the team's real tyre stop 52% of
-the time; it called 18% before its stop-timing calibration. Under safety cars it says BOX 72% of the time
-when the team really stopped and 12% when the team stayed out.
+**Live strategy engine (replays, 36 test races).** On the lap the team really stopped, the engine said
+BOX 59% of the time; the pre-race plan managed 5%. Under safety cars it says BOX 72% of the time when the
+team really stopped and 12% when the team stayed out.
 
 **A reinforcement-learning pit policy that did not beat the engine.** It was trained in the simulator on 2024
 races and showed clear gains there. On the 36 held-out races it finished 0.07 places worse than the
@@ -47,7 +49,7 @@ experiment is in [`pitgenius/live/rl.py`](pitgenius/live/rl.py) and [`rl_eval.py
   overtaking model, pit-lane queues and safety-car bunching.
 - **Live engine.** At the end of each lap it rebuilds the race state from the timing feed, simulates
   every option (box now on each compound, or stay out) and returns the call with the full option list
-  and a box window. Each call takes about 0.6 s.
+  and a box window. Each call takes about 2 s.
 - **MLOps.** `retrain` runs the backtest, applies a quality gate and saves a versioned model with a
   manifest (data, git commit, library versions). The gate requires each model to beat its baseline and
   rejects any regression of more than 5%. Metrics are logged to
@@ -58,7 +60,7 @@ experiment is in [`pitgenius/live/rl.py`](pitgenius/live/rl.py) and [`rl_eval.py
 
 ## Website
 
-A static site with no backend and no external libraries. It reads the generated JSON and has season
+[ritvikverma8.github.io/PitGenius](https://ritvikverma8.github.io/PitGenius/). A static site with no backend and no external libraries. It reads the generated JSON and has season
 accuracy, per-race predictions against the results, model details and a lap-by-lap race replay with the
 strategy engine's calls.
 
@@ -79,7 +81,9 @@ python website/build_data.py    # outputs/ -> website/data/
 cd website && python -m http.server 8765   # open http://127.0.0.1:8765
 ```
 
-Data, generated outputs and saved models are not stored in git. The commands above rebuild them.
+Pulled data, generated outputs and saved models are not stored in git; the commands above rebuild them.
+The website's data (`website/data/`) is committed so GitHub Pages can serve it. After a rebuild, commit it
+to update the live site.
 
 <details>
 <summary>All commands</summary>
@@ -112,7 +116,9 @@ To run `auto` every hour on Windows: `powershell -ExecutionPolicy Bypass -File s
 | [`pitgenius/`](pitgenius/) | the package: `dataset.py` (features), `models/` (one module per model), `simulator.py` (strategy), `racesim.py` (multi-car simulator), `pipeline.py` (backtest), `retrain.py` / `registry.py` / `history.py` (versioned models, quality gate), `predict.py` (next race), `ingest/` (OpenF1 pull and cleaning) |
 | [`pitgenius/live/`](pitgenius/live/) | lap-by-lap work on replayed races: `feed.py` (race feed), `state.py` (race state, online safety-car detection), `engine.py` (live pit calls), `evaluate.py` (calls vs teams), `rl.py` (RL policy) |
 | [`tests/`](tests/) | regression tests and the reference outputs they compare against |
-| [`website/`](website/) | static site |
+| [`website/`](website/) | static site; `website/data/` is the generated data it serves |
+| [`docs/`](docs/) | [model cards](docs/model_cards.md), [write-up](docs/writeup.md), architecture diagram, screenshots |
+| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | publishes `website/` to GitHub Pages on every push to main that changes it |
 
 ## Background
 
