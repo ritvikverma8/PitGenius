@@ -37,22 +37,7 @@ experiment is in [`pitgenius/live/rl.py`](pitgenius/live/rl.py) and [`rl_eval.py
 
 ## How it works
 
-```
-OpenF1 API ─► pull (resumable, rate-limited) ─► clean ─► Parquet store
-                                                        │
-                       pre-race features (grid, pace, weather, circuit history)
-                                                        │
-   ┌────────────────────────┬───────────────────────────┼─────────────────────────────┐
-   Finishing position       Race pace / DNF risk        Tyre degradation, lap time,   Safety-car HMM,
-   (Ridge + 80% range)      (Ridge / logistic)          pit loss, overtaking models   SC/VSC sampler
-   └────────────────────────┴──────────────┬────────────┴─────────────────────────────┘
-                                           │
-              Multi-car Monte Carlo race simulator (traffic, overtakes, safety cars)
-                     │                                          │
-       Pre-race strategy recommendation            Live engine: lap-by-lap BOX / STAY OUT
-                     │                                          │
-                     └──────────── JSON ─► static website ◄─────┘
-```
+![Architecture: OpenF1 data, pre-race features and models, the multi-car race simulator, the pre-race strategy and live engine, and the static website](docs/architecture.png)
 
 - **Models.** Ridge regression for finishing position and pace, a recency-weighted logistic model for
   retirements and a polynomial tyre-degradation model. XGBoost predicts lap times, gradient boosting
