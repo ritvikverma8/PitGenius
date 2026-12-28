@@ -33,7 +33,7 @@ when the team really stopped and 12% when the team stayed out.
 **A reinforcement-learning pit policy that did not beat the engine.** It was trained in the simulator on 2024
 races and showed clear gains there. On the 36 held-out races it finished 0.07 places worse than the
 pre-race plan (95% CI −0.02 to +0.16). The search-based engine therefore stays in use. The full
-experiment is in [`pitgenius/live/rl.py`](pitgenius/live/rl.py) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+experiment is in [`pitgenius/live/rl.py`](pitgenius/live/rl.py) and [`rl_eval.py`](pitgenius/live/rl_eval.py).
 
 ## How it works
 
@@ -128,7 +128,6 @@ To run `auto` every hour on Windows: `powershell -ExecutionPolicy Bypass -File s
 | [`pitgenius/live/`](pitgenius/live/) | lap-by-lap work on replayed races: `feed.py` (race feed), `state.py` (race state, online safety-car detection), `engine.py` (live pit calls), `evaluate.py` (calls vs teams), `rl.py` (RL policy) |
 | [`tests/`](tests/) | regression tests and the reference outputs they compare against |
 | [`website/`](website/) | static site |
-| [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) | full engineering log: plan, every result, decisions and their reasons |
 
 ## Background
 

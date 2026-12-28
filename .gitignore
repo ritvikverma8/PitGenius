@@ -28,3 +28,6 @@ Thumbs.db
 
 # automation run log
 logs/
+
+# private engineering log: kept on disk, not versioned
+PROJECT_CONTEXT.md
