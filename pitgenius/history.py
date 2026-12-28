@@ -4,7 +4,7 @@ Every `retrain` appends one line to metrics/history.jsonl (kept in git) with the
 metrics. Before models are saved, `check()` applies two kinds of gates:
   1. every gated model must beat its baseline, and the 80% range must cover 75-90% of finishers;
   2. no gated metric may be much worse than the last accepted run.
-Strategy and replay are reported but not gated (known mixed results, see PROJECT_CONTEXT.md).
+Strategy and replay are reported but not gated: their results against the baselines are mixed.
 """
 import json
 from datetime import datetime, timezone

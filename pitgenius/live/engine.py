@@ -33,7 +33,7 @@ from ..models import degradation, overtaking, pace, pitloss, stop_timing
 OUT_SHARE = 0.81        # share of the pit loss on the out-lap (green tyre stops: in-lap +4.3 s, out-lap +18.6 s)
 N_SCEN = 40
 HORIZON = 15            # first-stop laps tried by the chosen car: the next HORIZON laps
-PACE_WINDOW, PACE_K = 20, 5.0     # chosen on 36 dry test races (see PROJECT_CONTEXT, step 17)
+PACE_WINDOW, PACE_K = 20, 5.0     # live pace: last 20 usable laps, 5 laps of prior weight; tuned on 36 dry test races
 TRAFFIC_GAP = 1.0       # s, laps started this close behind another car are not used for pace
 MIN_GAP = simulator.MIN_STINT    # laps between two stops still to come
 SLOW_LAP = 2.0          # s, a lap of the chosen car this much slower than expected counts as slowed for everyone
